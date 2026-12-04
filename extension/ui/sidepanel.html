@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><title>WebMCP Tool Bench</title>
+<link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+<header>
+  <div><strong>WebMCP Tool Bench</strong> <button id="refresh" title="Re-list tools">↻</button></div>
+  <div id="page" class="muted"></div>
+  <div id="notice" class="notice" hidden></div>
+</header>
+
+<section>
+  <h2>Tools <span id="count" class="muted"></span></h2>
+  <ul id="tools"></ul>
+</section>
+
+<section id="call" hidden>
+  <h2>Call <code id="callName"></code></h2>
+  <form id="argsForm"></form>
+  <details><summary>args as JSON</summary><textarea id="argsJson" rows="5" spellcheck="false"></textarea></details>
+  <div id="confirmBar" class="confirm" hidden>
+    <span id="confirmText"></span> <button id="confirmYes">Run it</button> <button id="confirmNo">Cancel</button>
+  </div>
+  <button id="execute">Execute</button>
+</section>
+
+<section>
+  <h2>Ask a model</h2>
+  <textarea id="task" rows="2" placeholder="e.g. Make it two black tees in M and drop the mug"></textarea>
+  <div class="row">
+    <select id="backend">
+      <option value="stub">stub (keyword baseline)</option>
+      <option value="promptapi">Prompt API (Gemini Nano)</option>
+      <option value="transformers">transformers.js</option>
+    </select>
+    <input id="model" placeholder="model id (transformers.js)" value="onnx-community/Qwen2.5-0.5B-Instruct">
+    <button id="ask">Run</button>
+  </div>
+  <div id="agentStatus" class="muted"></div>
+</section>
+
+<section>
+  <h2>Log <button id="clearLog">clear</button></h2>
+  <ol id="log" reversed></ol>
+</section>
+<script type="module" src="sidepanel.js"></script>
+</body>
+</html>
