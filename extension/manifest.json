@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "WebMCP Tool Bench",
+  "version": "0.1.0",
+  "description": "List, call and evaluate the WebMCP tools a page exposes, by hand or with a small local model.",
+  "minimum_chrome_version": "149",
+  "permissions": ["sidePanel", "storage", "tabs", "webNavigation", "scripting"],
+  "host_permissions": ["http://localhost/*", "http://127.0.0.1/*", "https://*/*"],
+  "background": { "service_worker": "src/sw.js", "type": "module" },
+  "content_scripts": [{
+    "matches": ["http://localhost/*", "http://127.0.0.1/*", "https://*/*"],
+    "js": ["src/content.js"],
+    "run_at": "document_idle"
+  }],
+  "side_panel": { "default_path": "ui/sidepanel.html" },
+  "action": { "default_title": "WebMCP Tool Bench" },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
+}
