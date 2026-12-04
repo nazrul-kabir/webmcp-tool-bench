@@ -1,0 +1,15 @@
+{
+  "name": "webmcp-bench",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "shop": "node scripts/serve.mjs",
+    "test": "node eval/e2e.mjs",
+    "tasks": "node eval/make-tasks.mjs",
+    "eval": "node eval/run-eval.mjs",
+    "vendor": "node scripts/vendor-transformers.mjs"
+  },
+  "devDependencies": {
+    "@huggingface/transformers": "^3.8.1"
+  }
+}
