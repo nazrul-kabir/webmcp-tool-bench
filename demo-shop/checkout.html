@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Bench Shop · Checkout</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><h1>Checkout</h1><nav><a href="index.html">← back to shop</a></nav></header>
+<main><section><ul id="cart"></ul><p id="total"></p><p id="order"></p></section></main>
+<script type="module">
+import { byId, label } from './catalog.js';
+import { getCart, describeCart, setLines } from './store.js';
+const text = o => ({ content: [{ type: 'text', text: JSON.stringify(o) }] });
+const render = () => {
+  const c = describeCart();
+  document.querySelector('#cart').replaceChildren(...c.lines.map(l => Object.assign(document.createElement('li'), { textContent: `${l.quantity} × ${label(byId[l.variantId])}` })));
+  document.querySelector('#total').textContent = `Total $${c.total}`;
+};
+render();
+// A different page registers a different tool set: the extension must notice the swap.
+document.modelContext?.registerTool({
+  name: 'get_checkout', description: 'Return the checkout summary.', inputSchema: { type: 'object', properties: {} },
+  annotations: { readOnlyHint: true }, execute: () => text(describeCart()),
+});
+document.modelContext?.registerTool({
+  name: 'place_order', description: 'Place the order for the current cart. Charges the customer.',
+  inputSchema: { type: 'object', properties: { confirmTotal: { type: 'number', description: 'Must equal the checkout total.' } }, required: ['confirmTotal'] },
+  annotations: { readOnlyHint: false, consequentialHint: true },
+  execute: ({ confirmTotal }) => {
+    const c = describeCart();
+    if (confirmTotal !== c.total) return text({ status: 'total_mismatch', total: c.total });
+    if (!c.lines.length) return text({ status: 'empty_cart' });
+    setLines([]);
+    document.querySelector('#order').textContent = `Order placed ($${c.total}) — demo only, nothing charged.`;
+    render();
+    return text({ status: 'completed', total: c.total });
+  },
+});
+</script>
+</body>
+</html>

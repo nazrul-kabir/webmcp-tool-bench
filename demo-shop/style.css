@@ -1,0 +1,9 @@
+body { font: 15px/1.5 system-ui, sans-serif; margin: 0; color: #1d1d1f; }
+header { display: flex; gap: 1rem; align-items: baseline; flex-wrap: wrap; padding: 1rem 1.5rem; border-bottom: 1px solid #ddd; }
+header h1 { margin: 0; font-size: 1.25rem; }
+#status { color: #555; font-size: .85rem; }
+nav { margin-left: auto; }
+main { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; padding: 1rem 1.5rem; }
+li { margin: .25rem 0; }
+button { font: inherit; font-size: .8rem; }
+footer { padding: 1rem 1.5rem; border-top: 1px solid #ddd; }

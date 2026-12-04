@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><title>Bench Shop</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>Bench Shop</h1><span id="status"></span>
+  <nav><a href="?design=shaped">shaped tools</a> · <a href="?design=pleading">pleading tools</a> · <a id="checkout" href="checkout.html">checkout →</a></nav>
+</header>
+<main>
+  <section><h2>Products</h2><ul id="products"></ul></section>
+  <section><h2>Cart</h2><ul id="cart"></ul><p id="total"></p></section>
+</main>
+<footer>
+  <!-- Declarative WebMCP tool: Chrome derives the schema from the form controls. -->
+  <form toolname="subscribe_newsletter" tooldescription="Subscribe an email address to the shop newsletter" action="thanks.html">
+    <label>Newsletter <input name="email" type="email" required toolparamdescription="Subscriber email address"></label>
+    <button>Subscribe</button>
+  </form>
+</footer>
+<script type="module" src="shop.js"></script>
+</body>
+</html>
