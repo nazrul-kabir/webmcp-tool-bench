@@ -146,7 +146,9 @@ chrome.runtime.onMessage.addListener(msg => {
   registry = msg;
   if (msg.navigated) notice(`Page navigated: ${msg.removed.length} tool(s) torn down. Waiting for the new page to register…`);
   else if (msg.added?.length || msg.removed?.length) notice(`Tools changed: +${msg.added.join(', ') || '∅'} −${msg.removed.join(', ') || '∅'}`);
-  if (msg.inFlight?.length) $('#agentStatus').textContent = `running: ${msg.inFlight.join(', ')}`;
+  const st = $('#agentStatus');
+  if (msg.inFlight?.length) st.textContent = `running: ${msg.inFlight.join(', ')}`;
+  else if (st.textContent.startsWith('running:')) st.textContent = '';
   render();
 });
 

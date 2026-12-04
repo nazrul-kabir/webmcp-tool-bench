@@ -14,10 +14,15 @@ async function load(modelId, onStatus) {
   lib.env.backends.onnx.wasm.wasmPaths = chrome.runtime.getURL('vendor/');
   const device = (await navigator.gpu?.requestAdapter()) ? 'webgpu' : 'wasm';
   onStatus?.(`loading ${modelId} on ${device}…`);
-  const generator = await lib.pipeline('text-generation', modelId, {
-    device, dtype: 'q4',
-    progress_callback: p => p.status === 'progress' && onStatus?.(`${p.file} ${Math.round(p.progress)}%`),
-  });
+  let generator;
+  try {
+    generator = await lib.pipeline('text-generation', modelId, {
+      device, dtype: 'q4',
+      progress_callback: p => p.status === 'progress' && onStatus?.(`${p.file} ${Math.round(p.progress)}%`),
+    });
+  } catch (e) {
+    throw new Error(`Could not load ${modelId} (weights come from huggingface.co): ${e.message}`);
+  }
   cached = { id: modelId, generator };
   return generator;
 }
