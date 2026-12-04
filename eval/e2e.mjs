@@ -36,6 +36,7 @@ try {
 
   await check('mutating call asks for confirmation, then updates the cart and the page UI', async () => {
     const version = await page.evaluate(() => window.__shop.state().version);
+    await panel.click('#call details summary');
     await panel.fill('#argsJson', JSON.stringify({ lines: [{ variantId: 'tee-black-m', quantity: 2 }], expectedVersion: version }));
     await panel.click('#execute');
     await panel.waitForSelector('#confirmBar:not([hidden])');

@@ -66,9 +66,16 @@ async function exec(tabId, name, args, confirmed) {
   broadcast(tabId);
   const t0 = Date.now();
   try {
-    const sent = chrome.tabs.sendMessage(tabId, { type: 'exec', name, args }, { frameId: 0 })
-      .catch(e => ({ ok: false, code: state(tabId).generation !== generation ? 'NAVIGATED' : 'NO_RESPONSE', error: e.message }));
-    const r = await Promise.race([sent, navigated]);
+    const sent = chrome.tabs.sendMessage(tabId, { type: 'exec', name, args }, { frameId: 0 }).catch(e => ({ channelClosed: true, error: e.message }));
+    let r = await Promise.race([sent, navigated]);
+    if (r.channelClosed) {
+      // The old document unloads (closing the channel) before webNavigation.onCommitted fires.
+      // Give the commit a moment to arrive before calling it a plain failure.
+      r = await Promise.race([navigated, new Promise(res => setTimeout(() => res(null), 1500))])
+        ?? (state(tabId).generation !== generation
+          ? { ok: false, code: 'NAVIGATED', error: `Page navigated while "${name}" was running` }
+          : { ok: false, code: 'NO_RESPONSE', error: r.error });
+    }
     return { ...r, totalMs: Date.now() - t0, generation };
   } finally {
     st.inFlight.delete(callId);
