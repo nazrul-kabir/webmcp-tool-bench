@@ -1,10 +1,10 @@
 // Live playground. Both lanes run the repo's real tool definitions (demo-shop/tool-defs.js) and the stub planner
 // (extension/models/stub.js), with an agent loop that mirrors extension/ui/agent.js: read → plan → (shopper edits) →
 // write → on conflict, re-read and retry once. With native WebMCP, the shaped lane goes through document.modelContext.
-import { CATALOG, byId, label } from '/demo-shop/catalog.js';
-import { makeToolSets } from '/demo-shop/tool-defs.js';
-import { intentToCalls } from '/extension/models/stub.js';
-import { lintTools } from '/extension/src/lint.js';
+import { CATALOG, byId, label } from '../demo-shop/catalog.js';
+import { makeToolSets } from '../demo-shop/tool-defs.js';
+import { intentToCalls } from '../extension/models/stub.js';
+import { lintTools } from '../extension/src/lint.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const el = (tag, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };

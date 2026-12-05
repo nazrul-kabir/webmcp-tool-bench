@@ -11,7 +11,8 @@
     "tasks": "node eval/make-tasks.mjs",
     "eval": "node eval/run-eval.mjs",
     "vendor": "node scripts/vendor-transformers.mjs",
-    "site": "node scripts/serve.mjs --site"
+    "site": "node scripts/serve.mjs --site",
+    "build:site": "node scripts/build-site.mjs"
   },
   "devDependencies": {
     "@huggingface/transformers": "^3.8.1"

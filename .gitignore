@@ -3,3 +3,4 @@ extension/vendor/*.js
 extension/vendor/*.mjs
 extension/vendor/*.wasm
 eval/results/
+dist/
