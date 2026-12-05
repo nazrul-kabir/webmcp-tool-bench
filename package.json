@@ -10,7 +10,8 @@
     "lint:tools": "node scripts/lint.mjs",
     "tasks": "node eval/make-tasks.mjs",
     "eval": "node eval/run-eval.mjs",
-    "vendor": "node scripts/vendor-transformers.mjs"
+    "vendor": "node scripts/vendor-transformers.mjs",
+    "site": "node scripts/serve.mjs --site"
   },
   "devDependencies": {
     "@huggingface/transformers": "^3.8.1"

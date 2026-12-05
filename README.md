@@ -4,6 +4,8 @@ An MV3 Chrome extension that **lists the WebMCP tools a page exposes, lets you c
 form, and lets a small local model pick tools and arguments**. It comes with a demo shop that exposes the same cart
 through two tool designs, plus an eval harness to compare them.
 
+**Live demo:** _deploying…_
+
 ![Side panel](sidepanel.png)
 
 It tests the lessons Shopify published on Dec 1: tool *shape* steers agents more than descriptions do, and a
@@ -45,6 +47,7 @@ Both designs also expose `get_cart`, `search_products` and `go_to_checkout`.
 ## Run it
 
 ```bash
+npm run site                        # the live demo page locally (race, linter, results)
 npm run shop                        # http://localhost:8787/?design=shaped
 npm test                            # 7 linter unit tests + 12 e2e checks (real Chromium + native WebMCP + extension)
 npm run lint:tools                  # lint the demo's tools (or: node scripts/lint.mjs <url> --json --fail-on=warn)
