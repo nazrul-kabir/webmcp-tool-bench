@@ -28,6 +28,7 @@ document.modelContext?.registerTool({
     if (confirmTotal !== c.total) return text({ status: 'total_mismatch', total: c.total });
     if (!c.lines.length) return text({ status: 'empty_cart' });
     setLines([]);
+    localStorage.setItem('webmcp-bench-last-order', JSON.stringify({ total: c.total, lines: c.lines.map(l => ({ variantId: l.variantId, quantity: l.quantity })) }));
     document.querySelector('#order').textContent = `Order placed ($${c.total}) — demo only, nothing charged.`;
     render();
     return text({ status: 'completed', total: c.total });

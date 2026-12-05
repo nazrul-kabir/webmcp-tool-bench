@@ -14,12 +14,16 @@ function randomCart(n) {
   return items.map(p => ({ variantId: p.variantId, quantity: 1 + Math.floor(rnd() * 3) }));
 }
 function apply(lines, intent) {
-  if (intent.op === 'read' || intent.op === 'search') return lines;
+  if (intent.op === 'read' || intent.op === 'search' || intent.op === 'checkout') return lines;
   if (intent.op === 'clear') return [];
   const m = new Map(lines.map(l => [l.variantId, l.quantity]));
-  for (const t of intent.items) t.quantity > 0 ? m.set(t.variantId, t.quantity) : m.delete(t.variantId);
+  for (const t of intent.items) {
+    const q = intent.op === 'add' ? (m.get(t.variantId) ?? 0) + t.delta : t.quantity;
+    q > 0 ? m.set(t.variantId, q) : m.delete(t.variantId);
+  }
   return [...m].map(([variantId, quantity]) => ({ variantId, quantity }));
 }
+const total = lines => lines.reduce((s, l) => s + l.quantity * byId[l.variantId].price, 0);
 const qty = (lines, id) => lines.find(l => l.variantId === id)?.quantity ?? 0;
 
 const templates = {
@@ -38,14 +42,48 @@ const templates = {
   read() { return { text: pick(["What's in my cart?", 'How much is my cart total?']), intent: { op: 'read' } }; },
   search() { const q = pick(['hoodie', 'mug', 'cap', 'socks']); return { text: `Do you sell any ${q}s?`, intent: { op: 'search', query: q } }; },
 };
-const plan = { add: 6, set: 6, reduce: 5, remove: 5, swap: 5, multi: 4, clear: 3, read: 3, search: 3 };
+// Harder kinds. `concurrent` is a shopper edit applied after the agent read the cart, before it writes.
+const hard = {
+  'race-other'(cart) { // shopper adds a different item; the agent must not wipe it
+    const l = pick(cart); const y = pick(CATALOG.filter(p => !qty(cart, p.variantId)));
+    const n = l.quantity === 4 ? 2 : 4;
+    return { text: `I want exactly ${words[n]} of the ${name(byId[l.variantId])}`, intent: { op: 'set', items: [{ variantId: l.variantId, quantity: n }] }, concurrent: { op: 'set', items: [{ variantId: y.variantId, quantity: 1 }] } };
+  },
+  'race-same-add'(cart) { // shopper bumps the same item; "add one more" must land on top of it
+    const l = pick(cart);
+    return { text: `Add one more ${name(byId[l.variantId])}`, intent: { op: 'add', items: [{ variantId: l.variantId, delta: 1 }] }, concurrent: { op: 'set', items: [{ variantId: l.variantId, quantity: l.quantity + 1 }] } };
+  },
+  'race-same-set'(cart) { // shopper bumps the same item; "exactly N" must still end at N
+    const l = pick(cart); const n = l.quantity + 2 > 5 ? 1 : l.quantity + 2;
+    return { text: `Set the ${name(byId[l.variantId])} to exactly ${words[n]}`, intent: { op: 'set', items: [{ variantId: l.variantId, quantity: n }] }, concurrent: { op: 'set', items: [{ variantId: l.variantId, quantity: l.quantity + 1 }] } };
+  },
+  checkout() { // two pages: go_to_checkout on the shop, place_order on checkout.html
+    return { text: pick(['Check out and place my order', 'Buy everything in my cart', 'Complete the purchase']), intent: { op: 'checkout' } };
+  },
+  'edit-checkout'(cart) { // mutate, navigate, then order the edited cart
+    const l = pick(cart);
+    return { text: `Remove the ${name(byId[l.variantId])}, then check out and place the order`, intent: { op: 'set', items: [{ variantId: l.variantId, quantity: 0 }], then: 'checkout' } };
+  },
+};
+Object.assign(templates, hard);
+const plan = { add: 6, set: 6, reduce: 5, remove: 5, swap: 5, multi: 4, clear: 3, read: 3, search: 3,
+  'race-other': 4, 'race-same-add': 4, 'race-same-set': 4, checkout: 3, 'edit-checkout': 3 };
 
 const tasks = [];
 for (const [kind, n] of Object.entries(plan)) {
   for (let i = 0; i < n; i++) {
     let t, initial;
-    do { initial = randomCart(1 + Math.floor(rnd() * 3)); t = templates[kind](initial); } while (!t);
-    tasks.push({ id: `${kind}-${i + 1}`, kind, text: t.text, initial, intent: t.intent, expected: apply(initial, t.intent), mutates: !['read', 'search'].includes(kind) });
+    do { initial = randomCart(1 + Math.floor(rnd() * 3)); t = templates[kind](initial); } while (!t || (kind === 'edit-checkout' && initial.length < 2));
+    const before = t.concurrent ? apply(initial, t.concurrent) : initial;
+    const after = apply(before, t.intent);
+    const checkout = t.intent.op === 'checkout' || t.intent.then === 'checkout';
+    tasks.push({
+      id: `${kind}-${i + 1}`, kind, text: t.text, initial, intent: t.intent,
+      ...(t.concurrent && { concurrent: t.concurrent }),
+      expected: checkout ? [] : after,
+      ...(checkout && { expectedOrder: { total: total(after) } }),
+      mutates: !['read', 'search'].includes(kind),
+    });
   }
 }
 writeFileSync(new URL('./tasks.json', import.meta.url), JSON.stringify(tasks, null, 1));

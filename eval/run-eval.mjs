@@ -29,27 +29,48 @@ try {
     await page.waitForFunction(d => document.documentElement.dataset.design === d, design);
     const tabId = await runner.evaluate(u => bench.findTab(u), `${shop}/*`);
     for (const task of tasks) {
-      if (!page.url().includes('index.html')) await page.goto(`${shop}/index.html`); // a model may have navigated away
+      if (!page.url().includes('index.html')) await page.goto(`${shop}/index.html`); // a previous task may have navigated away
+      await page.waitForFunction(() => window.__shop);
       await page.evaluate(lines => window.__shop.reset(lines), task.initial);
       const version = await page.evaluate(() => window.__shop.state().version);
-      const r = await runner.evaluate(a => bench.runTask(a), { tabId, task, backend, model, withCatalog }).catch(e => ({ error: e.message, calls: [], results: [] }));
+      const pending = runner.evaluate(a => bench.runTask(a), { tabId, task, backend, model, withCatalog }).catch(e => ({ error: e.message, calls: [], results: [], steps: [] }));
+      if (task.concurrent) {
+        // The shopper edits the cart after the agent has read it and planned, before it writes.
+        const paused = await runner.waitForFunction(() => document.documentElement.dataset.paused, null, { timeout: 120000 }).then(() => true, () => false);
+        if (paused) {
+          await page.evaluate(items => window.__shop.apply(lines => {
+            const m = new Map(lines.map(l => [l.variantId, l.quantity]));
+            for (const i of items) i.quantity > 0 ? m.set(i.variantId, i.quantity) : m.delete(i.variantId);
+            return [...m].map(([variantId, quantity]) => ({ variantId, quantity }));
+          }), task.concurrent.items);
+          await runner.evaluate(() => bench.resume());
+        }
+      }
+      const r = await pending;
+      await page.waitForLoadState('load');
+      await page.waitForFunction(() => window.__shop).catch(() => {});
       const final = await page.evaluate(() => window.__shop.state());
-      const oracle = intentToCalls(task.intent, TOOLSETS[design], { version, lines: task.initial });
-      const mutatingTools = new Set(['update_cart', 'add_to_cart', 'remove_from_cart', 'go_to_checkout']);
+      const order = await page.evaluate(() => window.__shop.lastOrder());
+      const oracle = intentToCalls(task.intent, TOOLSETS[design], { version, lines: task.initial, total: null });
+      const firstCalls = r.steps?.[0]?.calls ?? r.calls;
+      const mutatingTools = new Set(['update_cart', 'add_to_cart', 'remove_from_cart', 'go_to_checkout', 'place_order']);
+      const stateCorrect = norm(final.lines) === norm(task.expected) &&
+        (task.expectedOrder ? order?.total === task.expectedOrder.total : !order);
       rows.push({
         design, backend, id: task.id, kind: task.kind,
-        stateCorrect: norm(final.lines) === norm(task.expected),
-        firstToolCorrect: r.calls[0]?.tool === oracle[0]?.tool,
-        callsMatchOracle: normCalls(r.calls) === normCalls(oracle),
+        stateCorrect,
+        firstToolCorrect: firstCalls[0]?.tool === oracle[0]?.tool,
+        callsMatchOracle: !task.concurrent && normCalls(firstCalls.map(c => c.tool === 'place_order' ? { ...c, args: {} } : c)) === normCalls(oracle.map(c => c.tool === 'place_order' ? { ...c, args: {} } : c)),
         unwantedMutation: !task.mutates && r.calls.some(c => mutatingTools.has(c.tool)),
         calls: r.calls.length, oracleCalls: oracle.length,
-        toolErrors: r.results.filter(x => x.ok === false || ['error', 'conflict', 'invalid'].includes(x.result?.status)).length,
-        modelMs: r.plan?.ms ?? null,
+        steps: r.steps?.length ?? 0, conflicts: r.conflicts ?? 0, navigations: r.navigations ?? 0,
+        toolErrors: r.results.filter(x => x.ok === false || ['error', 'invalid'].includes(x.result?.status)).length,
+        modelMs: r.modelMs ?? null,
         error: r.error ?? '',
         plan: JSON.stringify(r.calls),
       });
       const last = rows.at(-1);
-      process.stdout.write(`${design.padEnd(9)} ${task.id.padEnd(10)} state:${last.stateCorrect ? '✓' : '✗'} calls:${last.calls}/${last.oracleCalls}${last.error ? ' ' + last.error : ''}\n`);
+      process.stdout.write(`${design.padEnd(9)} ${task.id.padEnd(16)} state:${last.stateCorrect ? '✓' : '✗'} calls:${last.calls} steps:${last.steps}${last.conflicts ? ' conflict-retry' : ''}${last.navigations ? ' navigated' : ''}${last.error ? ' ' + last.error : ''}\n`);
     }
   }
 } finally { await close(); }
@@ -63,12 +84,14 @@ writeFileSync(new URL(`./results/${stamp}.csv`, import.meta.url), csv);
 const pct = (xs, f) => xs.length ? `${Math.round(100 * xs.filter(f).length / xs.length)}%` : '–';
 const avg = (xs, f) => xs.length ? (xs.reduce((s, x) => s + f(x), 0) / xs.length).toFixed(2) : '–';
 const lines = [`# Eval: backend=${backend}${model ? ` model=${model}` : ''}${withCatalog ? ' (+catalog context)' : ''}`, '',
-  '| design | tasks | final state correct | first tool correct | matches oracle plan | unwanted mutations | avg calls (oracle) | tool errors | avg model ms |',
-  '|---|---|---|---|---|---|---|---|---|'];
+  '| design | tasks | final state correct | first tool correct | first plan = oracle | unwanted mutations | avg calls | conflicts caught | tool errors | avg model ms |',
+  '|---|---|---|---|---|---|---|---|---|---|'];
 for (const d of designs) {
   const xs = rows.filter(r => r.design === d);
-  lines.push(`| ${d} | ${xs.length} | ${pct(xs, r => r.stateCorrect)} | ${pct(xs, r => r.firstToolCorrect)} | ${pct(xs, r => r.callsMatchOracle)} | ${xs.filter(r => r.unwantedMutation).length} | ${avg(xs, r => r.calls)} (${avg(xs, r => r.oracleCalls)}) | ${xs.reduce((s, r) => s + r.toolErrors, 0)} | ${avg(xs, r => r.modelMs ?? 0)} |`);
+  const simple = xs.filter(r => !/race|checkout/.test(r.kind));
+  lines.push(`| ${d} | ${xs.length} | ${pct(xs, r => r.stateCorrect)} | ${pct(xs, r => r.firstToolCorrect)} | ${pct(simple, r => r.callsMatchOracle)} | ${xs.filter(r => r.unwantedMutation).length} | ${avg(xs, r => r.calls)} | ${xs.reduce((s, r) => s + r.conflicts, 0)} | ${xs.reduce((s, r) => s + r.toolErrors, 0)} | ${avg(xs, r => r.modelMs ?? 0)} |`);
 }
+lines.push('', '"first plan = oracle" is over the 40 simple tasks only; race and checkout tasks are multi-step.');
 lines.push('', '## By task kind (final state correct)', '', `| kind | ${designs.join(' | ')} |`, `|---|${designs.map(() => '---').join('|')}|`);
 for (const k of [...new Set(rows.map(r => r.kind))]) lines.push(`| ${k} | ${designs.map(d => pct(rows.filter(r => r.design === d && r.kind === k), r => r.stateCorrect)).join(' | ')} |`);
 const md = lines.join('\n') + '\n';

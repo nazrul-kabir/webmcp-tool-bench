@@ -23,4 +23,9 @@ export const describeCart = (cart = getCart()) => ({
 });
 
 // Hooks for the eval harness only (page world; never exposed as tools).
-window.__shop = { reset: lines => setLines(lines), state: () => getCart(), setDesign: d => localStorage.setItem('webmcp-bench-design', d) };
+window.__shop = {
+  reset: lines => { localStorage.removeItem('webmcp-bench-last-order'); return setLines(lines); },
+  state: () => getCart(),
+  lastOrder: () => JSON.parse(localStorage.getItem('webmcp-bench-last-order') || 'null'),
+  apply: (fn) => setLines(fn(getCart().lines)),
+  setDesign: d => localStorage.setItem('webmcp-bench-design', d) };

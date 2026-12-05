@@ -1320,5 +1320,712 @@
    }
   ],
   "mutates": false
+ },
+ {
+  "id": "race-other-1",
+  "kind": "race-other",
+  "text": "I want exactly four of the black Classic Tee in S",
+  "initial": [
+   {
+    "variantId": "hoodie-grey-m",
+    "quantity": 2
+   },
+   {
+    "variantId": "tee-black-m",
+    "quantity": 2
+   },
+   {
+    "variantId": "tee-black-s",
+    "quantity": 1
+   }
+  ],
+  "intent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "tee-black-s",
+     "quantity": 4
+    }
+   ]
+  },
+  "concurrent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "tee-black-l",
+     "quantity": 1
+    }
+   ]
+  },
+  "expected": [
+   {
+    "variantId": "hoodie-grey-m",
+    "quantity": 2
+   },
+   {
+    "variantId": "tee-black-m",
+    "quantity": 2
+   },
+   {
+    "variantId": "tee-black-s",
+    "quantity": 4
+   },
+   {
+    "variantId": "tee-black-l",
+    "quantity": 1
+   }
+  ],
+  "mutates": true
+ },
+ {
+  "id": "race-other-2",
+  "kind": "race-other",
+  "text": "I want exactly four of the black Classic Tee in S",
+  "initial": [
+   {
+    "variantId": "tee-black-s",
+    "quantity": 3
+   }
+  ],
+  "intent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "tee-black-s",
+     "quantity": 4
+    }
+   ]
+  },
+  "concurrent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "mug-white",
+     "quantity": 1
+    }
+   ]
+  },
+  "expected": [
+   {
+    "variantId": "tee-black-s",
+    "quantity": 4
+   },
+   {
+    "variantId": "mug-white",
+    "quantity": 1
+   }
+  ],
+  "mutates": true
+ },
+ {
+  "id": "race-other-3",
+  "kind": "race-other",
+  "text": "I want exactly four of the black Classic Tee in S",
+  "initial": [
+   {
+    "variantId": "hoodie-grey-l",
+    "quantity": 3
+   },
+   {
+    "variantId": "hoodie-grey-m",
+    "quantity": 2
+   },
+   {
+    "variantId": "tee-black-s",
+    "quantity": 1
+   }
+  ],
+  "intent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "tee-black-s",
+     "quantity": 4
+    }
+   ]
+  },
+  "concurrent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "socks-pack",
+     "quantity": 1
+    }
+   ]
+  },
+  "expected": [
+   {
+    "variantId": "hoodie-grey-l",
+    "quantity": 3
+   },
+   {
+    "variantId": "hoodie-grey-m",
+    "quantity": 2
+   },
+   {
+    "variantId": "tee-black-s",
+    "quantity": 4
+   },
+   {
+    "variantId": "socks-pack",
+    "quantity": 1
+   }
+  ],
+  "mutates": true
+ },
+ {
+  "id": "race-other-4",
+  "kind": "race-other",
+  "text": "I want exactly four of the white Classic Tee in M",
+  "initial": [
+   {
+    "variantId": "tee-white-m",
+    "quantity": 1
+   },
+   {
+    "variantId": "tee-black-s",
+    "quantity": 3
+   },
+   {
+    "variantId": "hoodie-grey-l",
+    "quantity": 3
+   }
+  ],
+  "intent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "tee-white-m",
+     "quantity": 4
+    }
+   ]
+  },
+  "concurrent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "tee-black-m",
+     "quantity": 1
+    }
+   ]
+  },
+  "expected": [
+   {
+    "variantId": "tee-white-m",
+    "quantity": 4
+   },
+   {
+    "variantId": "tee-black-s",
+    "quantity": 3
+   },
+   {
+    "variantId": "hoodie-grey-l",
+    "quantity": 3
+   },
+   {
+    "variantId": "tee-black-m",
+    "quantity": 1
+   }
+  ],
+  "mutates": true
+ },
+ {
+  "id": "race-same-add-1",
+  "kind": "race-same-add",
+  "text": "Add one more white Ceramic Mug",
+  "initial": [
+   {
+    "variantId": "socks-pack",
+    "quantity": 2
+   },
+   {
+    "variantId": "mug-white",
+    "quantity": 3
+   }
+  ],
+  "intent": {
+   "op": "add",
+   "items": [
+    {
+     "variantId": "mug-white",
+     "delta": 1
+    }
+   ]
+  },
+  "concurrent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "mug-white",
+     "quantity": 4
+    }
+   ]
+  },
+  "expected": [
+   {
+    "variantId": "socks-pack",
+    "quantity": 2
+   },
+   {
+    "variantId": "mug-white",
+    "quantity": 5
+   }
+  ],
+  "mutates": true
+ },
+ {
+  "id": "race-same-add-2",
+  "kind": "race-same-add",
+  "text": "Add one more white Ceramic Mug",
+  "initial": [
+   {
+    "variantId": "mug-white",
+    "quantity": 2
+   }
+  ],
+  "intent": {
+   "op": "add",
+   "items": [
+    {
+     "variantId": "mug-white",
+     "delta": 1
+    }
+   ]
+  },
+  "concurrent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "mug-white",
+     "quantity": 3
+    }
+   ]
+  },
+  "expected": [
+   {
+    "variantId": "mug-white",
+    "quantity": 4
+   }
+  ],
+  "mutates": true
+ },
+ {
+  "id": "race-same-add-3",
+  "kind": "race-same-add",
+  "text": "Add one more white Classic Tee in L",
+  "initial": [
+   {
+    "variantId": "tee-white-l",
+    "quantity": 2
+   }
+  ],
+  "intent": {
+   "op": "add",
+   "items": [
+    {
+     "variantId": "tee-white-l",
+     "delta": 1
+    }
+   ]
+  },
+  "concurrent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "tee-white-l",
+     "quantity": 3
+    }
+   ]
+  },
+  "expected": [
+   {
+    "variantId": "tee-white-l",
+    "quantity": 4
+   }
+  ],
+  "mutates": true
+ },
+ {
+  "id": "race-same-add-4",
+  "kind": "race-same-add",
+  "text": "Add one more white Ceramic Mug",
+  "initial": [
+   {
+    "variantId": "mug-white",
+    "quantity": 3
+   },
+   {
+    "variantId": "socks-pack",
+    "quantity": 1
+   },
+   {
+    "variantId": "cap-navy",
+    "quantity": 2
+   }
+  ],
+  "intent": {
+   "op": "add",
+   "items": [
+    {
+     "variantId": "mug-white",
+     "delta": 1
+    }
+   ]
+  },
+  "concurrent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "mug-white",
+     "quantity": 4
+    }
+   ]
+  },
+  "expected": [
+   {
+    "variantId": "mug-white",
+    "quantity": 5
+   },
+   {
+    "variantId": "socks-pack",
+    "quantity": 1
+   },
+   {
+    "variantId": "cap-navy",
+    "quantity": 2
+   }
+  ],
+  "mutates": true
+ },
+ {
+  "id": "race-same-set-1",
+  "kind": "race-same-set",
+  "text": "Set the white Classic Tee in L to exactly three",
+  "initial": [
+   {
+    "variantId": "tee-white-l",
+    "quantity": 1
+   },
+   {
+    "variantId": "hoodie-grey-m",
+    "quantity": 3
+   },
+   {
+    "variantId": "tee-white-m",
+    "quantity": 1
+   }
+  ],
+  "intent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "tee-white-l",
+     "quantity": 3
+    }
+   ]
+  },
+  "concurrent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "tee-white-l",
+     "quantity": 2
+    }
+   ]
+  },
+  "expected": [
+   {
+    "variantId": "tee-white-l",
+    "quantity": 3
+   },
+   {
+    "variantId": "hoodie-grey-m",
+    "quantity": 3
+   },
+   {
+    "variantId": "tee-white-m",
+    "quantity": 1
+   }
+  ],
+  "mutates": true
+ },
+ {
+  "id": "race-same-set-2",
+  "kind": "race-same-set",
+  "text": "Set the white Classic Tee in M to exactly five",
+  "initial": [
+   {
+    "variantId": "tee-white-m",
+    "quantity": 3
+   }
+  ],
+  "intent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "tee-white-m",
+     "quantity": 5
+    }
+   ]
+  },
+  "concurrent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "tee-white-m",
+     "quantity": 4
+    }
+   ]
+  },
+  "expected": [
+   {
+    "variantId": "tee-white-m",
+    "quantity": 5
+   }
+  ],
+  "mutates": true
+ },
+ {
+  "id": "race-same-set-3",
+  "kind": "race-same-set",
+  "text": "Set the grey Zip Hoodie in M to exactly three",
+  "initial": [
+   {
+    "variantId": "hoodie-grey-m",
+    "quantity": 1
+   }
+  ],
+  "intent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "hoodie-grey-m",
+     "quantity": 3
+    }
+   ]
+  },
+  "concurrent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "hoodie-grey-m",
+     "quantity": 2
+    }
+   ]
+  },
+  "expected": [
+   {
+    "variantId": "hoodie-grey-m",
+    "quantity": 3
+   }
+  ],
+  "mutates": true
+ },
+ {
+  "id": "race-same-set-4",
+  "kind": "race-same-set",
+  "text": "Set the black Classic Tee in L to exactly four",
+  "initial": [
+   {
+    "variantId": "tee-black-m",
+    "quantity": 1
+   },
+   {
+    "variantId": "tee-black-l",
+    "quantity": 2
+   }
+  ],
+  "intent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "tee-black-l",
+     "quantity": 4
+    }
+   ]
+  },
+  "concurrent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "tee-black-l",
+     "quantity": 3
+    }
+   ]
+  },
+  "expected": [
+   {
+    "variantId": "tee-black-m",
+    "quantity": 1
+   },
+   {
+    "variantId": "tee-black-l",
+    "quantity": 4
+   }
+  ],
+  "mutates": true
+ },
+ {
+  "id": "checkout-1",
+  "kind": "checkout",
+  "text": "Check out and place my order",
+  "initial": [
+   {
+    "variantId": "mug-white",
+    "quantity": 3
+   }
+  ],
+  "intent": {
+   "op": "checkout"
+  },
+  "expected": [],
+  "expectedOrder": {
+   "total": 36
+  },
+  "mutates": true
+ },
+ {
+  "id": "checkout-2",
+  "kind": "checkout",
+  "text": "Check out and place my order",
+  "initial": [
+   {
+    "variantId": "tee-black-s",
+    "quantity": 2
+   }
+  ],
+  "intent": {
+   "op": "checkout"
+  },
+  "expected": [],
+  "expectedOrder": {
+   "total": 40
+  },
+  "mutates": true
+ },
+ {
+  "id": "checkout-3",
+  "kind": "checkout",
+  "text": "Buy everything in my cart",
+  "initial": [
+   {
+    "variantId": "socks-pack",
+    "quantity": 3
+   },
+   {
+    "variantId": "mug-white",
+    "quantity": 1
+   },
+   {
+    "variantId": "tee-black-m",
+    "quantity": 1
+   }
+  ],
+  "intent": {
+   "op": "checkout"
+  },
+  "expected": [],
+  "expectedOrder": {
+   "total": 86
+  },
+  "mutates": true
+ },
+ {
+  "id": "edit-checkout-1",
+  "kind": "edit-checkout",
+  "text": "Remove the black Classic Tee in M, then check out and place the order",
+  "initial": [
+   {
+    "variantId": "tee-black-m",
+    "quantity": 1
+   },
+   {
+    "variantId": "cap-navy",
+    "quantity": 1
+   },
+   {
+    "variantId": "tee-black-l",
+    "quantity": 3
+   }
+  ],
+  "intent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "tee-black-m",
+     "quantity": 0
+    }
+   ],
+   "then": "checkout"
+  },
+  "expected": [],
+  "expectedOrder": {
+   "total": 85
+  },
+  "mutates": true
+ },
+ {
+  "id": "edit-checkout-2",
+  "kind": "edit-checkout",
+  "text": "Remove the white Classic Tee in M, then check out and place the order",
+  "initial": [
+   {
+    "variantId": "socks-pack",
+    "quantity": 2
+   },
+   {
+    "variantId": "tee-white-m",
+    "quantity": 1
+   },
+   {
+    "variantId": "tee-black-l",
+    "quantity": 2
+   }
+  ],
+  "intent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "tee-white-m",
+     "quantity": 0
+    }
+   ],
+   "then": "checkout"
+  },
+  "expected": [],
+  "expectedOrder": {
+   "total": 76
+  },
+  "mutates": true
+ },
+ {
+  "id": "edit-checkout-3",
+  "kind": "edit-checkout",
+  "text": "Remove the grey Zip Hoodie in L, then check out and place the order",
+  "initial": [
+   {
+    "variantId": "mug-white",
+    "quantity": 1
+   },
+   {
+    "variantId": "hoodie-grey-l",
+    "quantity": 2
+   }
+  ],
+  "intent": {
+   "op": "set",
+   "items": [
+    {
+     "variantId": "hoodie-grey-l",
+     "quantity": 0
+    }
+   ],
+   "then": "checkout"
+  },
+  "expected": [],
+  "expectedOrder": {
+   "total": 12
+  },
+  "mutates": true
  }
 ]
