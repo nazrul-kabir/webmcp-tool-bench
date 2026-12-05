@@ -4,3 +4,4 @@ extension/vendor/*.mjs
 extension/vendor/*.wasm
 eval/results/
 dist/
+brag-output/work/music.wav

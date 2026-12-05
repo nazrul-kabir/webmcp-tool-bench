@@ -1,0 +1,215 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="site-style.css">
+<style>
+  html, body { width: 1280px; height: 720px; overflow: hidden; }
+  body { font-family: Inter, sans-serif; background: var(--bg); }
+  code, .lane h3 small { font-family: "JetBrains Mono", monospace !important; }
+  .scene { position: absolute; inset: 0; display: none; padding: 0 64px; }
+  .center { display: flex; flex-direction: column; justify-content: center; }
+  /* hook */
+  #s1 h1 { font-family: "Inter Display", Inter, sans-serif; font-size: 66px; max-width: none; margin: 0 0 28px; line-height: 1.06; letter-spacing: -.03em; }
+  #s1 .kicker { font-size: 20px; margin-bottom: 18px; }
+  .w { display: inline-block; white-space: pre; }
+  .hookcart { display: flex; align-items: center; gap: 14px; }
+  .hookcart .cart { font-size: 20px; padding: 12px; gap: 10px; min-width: 520px; }
+  .hookcart .cart .item { font-size: 20px; padding: 4px 12px; }
+  .hookcart .cart .ver { font-size: 16px; }
+  .shopper-tag { font-size: 18px; color: var(--warn); font-weight: 600; background: #fffaf0; border: 1px solid #f3dfb5; border-radius: 99px; padding: 4px 12px; }
+  /* race */
+  #s2 { padding-top: 22px; }
+  .taskbar { display: flex; align-items: baseline; gap: 14px; margin-bottom: 6px; }
+  .taskbar b { font-size: 30px; letter-spacing: -.02em; }
+  .taskbar span { color: var(--mute); font-size: 17px; }
+  #s2 .lanes { margin-top: 14px; gap: 20px; }
+  #s2 .lane { height: 628px; min-height: 0; padding: 16px 18px; }
+  #s2 .log li { font-size: 14px; padding: 5px 10px; margin: 5px 0; animation: none; line-height: 1.45; }
+  #s2 .log li code { font-size: 12px; }
+  #s2 .log { margin: 10px 0 8px; }
+  #s2 .verdict { font-size: 19px; line-height: 1.3; padding: 8px 10px; border-radius: 10px; }
+  #s2 .verdict.ok { background: #e3f4ec; } #s2 .verdict.bad { background: #fde6e3; }
+  .cam { transform-origin: 50% 0%; }
+  /* punch */
+  .big { font-family: "Inter Display", Inter, sans-serif; font-size: 72px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; margin: 0; }
+  .big.dim { color: var(--mute); }
+  .big .hl { color: var(--accent); }
+  /* stats */
+  #s4 .stats { grid-template-columns: repeat(3, 1fr); gap: 22px; margin: 0; }
+  #s4 .stats div { padding: 28px 28px 30px; border-radius: 18px; }
+  #s4 .stats b { font-family: "Inter Display", Inter, sans-serif; font-size: 84px; line-height: 1; margin-bottom: 14px; }
+  #s4 .stats span { font-size: 21px; line-height: 1.35; display: block; }
+  #s4 .stats code { font-size: 18px; }
+  .ok-c { color: var(--ok); } .bad-c { color: var(--bad); } .acc-c { color: var(--accent); }
+  /* lint */
+  #s5 h2 { font-size: 44px; letter-spacing: -.02em; margin-bottom: 22px; }
+  #s5 .lint-grid { gap: 22px; }
+  #s5 .lint-grid article { padding: 24px; border-radius: 18px; min-height: 250px; }
+  #s5 h3 { margin: 0 0 4px; font-size: 22px; }
+  #s5 .score b { font-size: 64px; }
+  #s5 .score span { font-size: 16px; color: var(--mute); white-space: nowrap; }
+  #s5 .meter { height: 12px; }
+  #s5 .finding { font-size: 14px; }
+  #s5 .cli { margin-top: 22px; font-size: 20px; color: var(--mute); }
+  #s5 .cli code { font-size: 18px; padding: 4px 10px; }
+  /* end */
+  #s6 { align-items: center; text-align: center; }
+  #s6 .title { font-family: "Inter Display", Inter, sans-serif; font-size: 84px; font-weight: 800; letter-spacing: -.035em; margin: 0; }
+  #s6 .sub { font-size: 26px; color: var(--mute); margin: 10px 0 40px; }
+  #s6 .url { font-size: 34px; font-weight: 700; color: var(--accent); }
+  #s6 .ghl { font-size: 21px; color: var(--mute); margin-top: 12px; font-family: "JetBrains Mono", monospace; }
+  .ring { position: absolute; border: 3px solid; border-radius: 14px; pointer-events: none; }
+</style></head>
+<body>
+<section class="scene center" id="s1">
+  <p class="kicker">WebMCP · tools that websites hand to AI agents</p>
+  <h1><span id="l1"></span><br><span id="l2"></span></h1>
+  <div class="hookcart"><div class="cart" id="hookcart"></div><span class="shopper-tag" id="stag">🧑 shopper: 4 tees</span></div>
+</section>
+
+<section class="scene" id="s2"><div class="cam" id="cam">
+  <div class="taskbar"><b>🤖 “Set the white tee to exactly 5.”</b><span>Meanwhile, the shopper bumps it to 4.</span></div>
+  <div class="lanes">
+    <article class="lane" data-side="shaped"><h3>Shaped <small>update_cart({lines, expectedVersion})</small></h3><div class="cart"></div><ol class="log"></ol><div class="verdict"></div></article>
+    <article class="lane" data-side="pleading"><h3>Pleading <small>add_to_cart / remove_from_cart + CAPS rules</small></h3><div class="cart"></div><ol class="log"></ol><div class="verdict"></div></article>
+  </div>
+</div></section>
+
+<section class="scene center" id="s3">
+  <p class="big" id="p1">Same planner. Same task.</p>
+  <p class="big" id="p2">Only the tool’s <span class="hl">shape</span> changed.</p>
+</section>
+
+<section class="scene center" id="s4">
+  <div class="stats">
+    <div id="c1"><b class="ok-c" data-n="100" data-fmt="%">0%</b><span>shaped tools: final cart correct</span></div>
+    <div id="c2"><b class="bad-c" data-n="93" data-fmt="%">0%</b><span>pleading tools, and every miss was silent</span></div>
+    <div id="c3"><b class="acc-c" data-n="12" data-fmt="/12">0 / 12</b><span>races caught by <code>expectedVersion</code></span></div>
+  </div>
+</section>
+
+<section class="scene center" id="s5">
+  <h2>Lint your own tools</h2>
+  <div class="lint-grid"><article data-lint="shaped"></article><article data-lint="pleading"></article></div>
+  <p class="cli"><code>node scripts/lint.mjs https://your.site</code></p>
+</section>
+
+<section class="scene center" id="s6">
+  <p class="title">WebMCP Tool Bench</p>
+  <p class="sub">Chrome extension · linter · 58-task eval</p>
+  <div class="url">webmcp-tool-bench.vercel.app</div>
+  <div class="ghl">github.com/nazrul-kabir/webmcp-tool-bench · MIT</div>
+</section>
+
+<script>
+const $ = (s, e = document) => e.querySelector(s);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = x => { x = clamp(x); return 1 - Math.pow(1 - x, 3); };
+const SCENES = [['s1', 0, 3], ['s2', 3, 11.5], ['s3', 11.5, 14], ['s4', 14, 19], ['s5', 19, 21.5], ['s6', 21.5, 24]];
+window.DURATION = 24;
+
+let D;
+const ready = fetch('race-data.json').then(r => r.json()).then(d => { D = d; build(); });
+
+// Race timeline (absolute seconds). One log line per beat (0.5s), as the site runs both lanes on one clock.
+const SHAPED_T = [3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0];
+const PLEAD_T = [3.5, 4.0, 4.5, 5.0];
+const VERDICT = { shaped: 7.5, pleading: 5.5 };
+const CARTS = {
+  shaped: [[0, 3, 3], [4.5, 4, 4], [7.0, 5, 5]],
+  pleading: [[0, 3, 3], [4.5, 4, 4], [5.0, 6, 5]],
+};
+const VERDICT_TXT = {
+  shaped: ['verdict ok', '✓ Correct: 5× Tee white M, 1× Ceramic Mug white'],
+  pleading: ['verdict bad', '✗ Wrong: 6× Tee white M, 1× Ceramic Mug white, and no tool reported an error'],
+};
+
+function cartHTML(tee, ver, flash) {
+  return `<span class="item${flash ? ' flash' : ''}">${tee} × Tee white M</span><span class="item">1 × Ceramic Mug white</span><span class="ver">v${ver}</span>`;
+}
+function build() {
+  const words = (id, s) => { $(id).innerHTML = s.split(' ').map(w => `<span class="w">${w} </span>`).join(''); };
+  words('#l1', 'Your agent read the cart.');
+  words('#l2', 'Then the shopper changed it.');
+  for (const side of ['shaped', 'pleading']) {
+    const lane = $(`.lane[data-side="${side}"]`);
+    $('.log', lane).innerHTML = D[side].map(l => `<li class="${l.cls}">${l.html}</li>`).join('');
+    $('.verdict', lane).className = VERDICT_TXT[side][0];
+    $('.verdict', lane).textContent = VERDICT_TXT[side][1];
+  }
+  // lint cards: the site's own rendered markup, trimmed to the first findings
+  D.lint.forEach((html, i) => {
+    const box = $(`[data-lint="${i ? 'pleading' : 'shaped'}"]`); box.innerHTML = html;
+    [...box.querySelectorAll('.finding')].slice(2).forEach(f => f.remove());
+  });
+}
+
+function fadeIO(t, a, b, inD = 0.25, outD = 0.2) { return Math.min(ease((t - a) / inD), clamp((b - t) / outD)); }
+
+window.seek = async t => {
+  await ready;
+  for (const [id, a, b] of SCENES) {
+    const s = document.getElementById(id), on = t >= a && t < b;
+    s.style.display = on ? (id === 's2' ? 'block' : 'flex') : 'none';
+    if (on) s.style.opacity = fadeIO(t, a, b, 0.3, 0.22);
+  }
+  // S1 hook
+  const reveal = (id, t0, step) => [...document.querySelectorAll(id + ' .w')].forEach((w, i) => {
+    const p = ease((t - t0 - i * step) / 0.28); w.style.opacity = p; w.style.transform = `translateY(${(1 - p) * 18}px)`; });
+  reveal('#l1', 0.15, 0.11); reveal('#l2', 1.0, 0.11);
+  const flipped = t >= 2.0;
+  $('#hookcart').innerHTML = cartHTML(flipped ? 4 : 3, flipped ? 4 : 3, flipped && t < 2.7);
+  const hc = ease((t - 0.5) / 0.35); $('.hookcart').style.opacity = hc; $('.hookcart').style.transform = `translateY(${(1 - hc) * 12}px)`;
+  const st = ease((t - 2.0) / 0.25); $('#stag').style.opacity = st; $('#stag').style.transform = `scale(${0.85 + 0.15 * st})`;
+
+  // S2 race
+  for (const side of ['shaped', 'pleading']) {
+    const lane = $(`.lane[data-side="${side}"]`);
+    const times = side === 'shaped' ? SHAPED_T : PLEAD_T;
+    [...lane.querySelectorAll('.log li')].forEach((li, i) => {
+      const p = ease((t - times[i]) / 0.28);
+      li.style.display = t >= times[i] ? '' : 'none';
+      li.style.opacity = p; li.style.transform = `translateY(${(1 - p) * 8}px)`;
+    });
+    const c = CARTS[side].filter(([at]) => t >= at).pop();
+    $('.cart', lane).innerHTML = cartHTML(c[1], c[2], c[0] > 0 && t - c[0] < 0.7);
+    const v = $('.verdict', lane), vp = ease((t - VERDICT[side]) / 0.3);
+    v.style.opacity = vp; v.style.transform = `scale(${0.96 + 0.04 * vp})`;
+  }
+  const cp = clamp((t - 3) / 8.5);
+  $('#cam').style.transform = `scale(${1 + 0.012 * cp * cp})`;
+  // highlight: dim logs a little once both verdicts are in, so the verdicts read first
+  const dim = ease((t - 8.5) / 0.5);
+  document.querySelectorAll('#s2 .log').forEach(l => l.style.opacity = 1 - 0.45 * dim);
+
+  // S3 punch
+  const p1 = ease((t - 11.6) / 0.3), p2 = ease((t - 12.2) / 0.3);
+  $('#p1').style.opacity = p1 * (1 - 0.55 * p2); $('#p1').style.transform = `translateY(${(1 - p1) * 20}px)`;
+  $('#p2').style.opacity = p2; $('#p2').style.transform = `translateY(${(1 - p2) * 20}px)`;
+
+  // S4 stats: one card per beat, numbers count up
+  [['#c1', 14.25], ['#c2', 14.75], ['#c3', 15.25]].forEach(([id, t0]) => {
+    const card = $(id), p = ease((t - t0) / 0.35), b = $('b', card);
+    card.style.opacity = p; card.style.transform = `translateY(${(1 - p) * 26}px)`;
+    const n = Math.round(+b.dataset.n * ease((t - t0) / 0.7));
+    b.textContent = b.dataset.fmt === '%' ? `${n}%` : `${n} / 12`;
+  });
+
+  // S5 lint
+  const lh = ease((t - 19.05) / 0.3); $('#s5 h2').style.opacity = lh;
+  document.querySelectorAll('#s5 .lint-grid article').forEach((a, i) => {
+    const p = ease((t - 19.2 - i * 0.25) / 0.35); a.style.opacity = p; a.style.transform = `translateY(${(1 - p) * 20}px)`;
+    const target = i ? 75 : 100, m = ease((t - 19.5 - i * 0.25) / 0.8);
+    $('.meter i', a).style.width = `${target * m}%`;
+    $('.score b', a).textContent = Math.round(target * m);
+    a.querySelectorAll('.finding').forEach((f, j) => { f.style.opacity = ease((t - 20.0 - j * 0.15) / 0.3); });
+  });
+  $('#s5 .cli').style.opacity = ease((t - 20.1) / 0.3);
+
+  // S6 end
+  [['.title', 21.6], ['.sub', 21.9], ['.url', 22.2], ['.ghl', 22.4]].forEach(([s, t0]) => {
+    const e = $('#s6 ' + s), p = ease((t - t0) / 0.35); e.style.opacity = p; e.style.transform = `translateY(${(1 - p) * 16}px)`;
+  });
+  await document.fonts.ready;
+};
+</script>
+</body></html>

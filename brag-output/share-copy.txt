@@ -1,0 +1,3 @@
+Your agent read the cart. Then the shopper changed it. With a full-state update_cart({lines, expectedVersion}) the agent hits a conflict, re-reads and lands on exactly 5. With add_to_cart plus CAPS-lock rules it ends at 6, and every tool says "ok".
+
+WebMCP Tool Bench is a Chrome extension, a tool linter and a 58-task eval: shaped tools 100%, pleading 93%, 12/12 races caught. Run the race yourself: https://webmcp-tool-bench.vercel.app · code (MIT): https://github.com/nazrul-kabir/webmcp-tool-bench
