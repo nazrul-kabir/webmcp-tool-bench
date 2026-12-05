@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "shop": "node scripts/serve.mjs",
-    "test": "node eval/e2e.mjs",
+    "test": "node --test eval/lint.test.mjs && node eval/e2e.mjs",
+    "test:unit": "node --test eval/lint.test.mjs",
+    "lint:tools": "node scripts/lint.mjs",
     "tasks": "node eval/make-tasks.mjs",
     "eval": "node eval/run-eval.mjs",
     "vendor": "node scripts/vendor-transformers.mjs"
