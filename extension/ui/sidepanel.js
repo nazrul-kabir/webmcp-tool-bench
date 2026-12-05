@@ -1,6 +1,7 @@
 import { riskLabel, needsConfirm } from '../src/policy.js';
 import { getRegistry, refresh, execTool } from './bus.js';
 import { runAgent } from './agent.js';
+import { lintTools } from '../src/lint.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
@@ -10,6 +11,8 @@ const fixedTab = Number(new URLSearchParams(location.search).get('tabId')) || nu
 let tabId = fixedTab;
 let registry = { tools: [] };
 let selected = null;
+let lint = { perTool: [], findings: [] };
+const findingsFor = name => lint.findings.filter(f => f.tool === name);
 
 async function activeTabId() {
   if (fixedTab) return fixedTab;
@@ -24,6 +27,11 @@ function render() {
   $('#page').textContent = registry.url ? `${registry.url} · page #${registry.generation}` : '';
   if (registry.available === false) notice(registry.reason);
   $('#count').textContent = `(${registry.tools.length})`;
+  lint = lintTools(registry.tools);
+  const sc = $('#score');
+  sc.textContent = registry.tools.length ? `agent-ready ${lint.score}/100` : '';
+  sc.className = `score ${lint.score >= 90 ? 'good' : lint.score >= 70 ? 'ok' : 'bad'}`;
+  sc.title = `${lint.counts?.error ?? 0} errors, ${lint.counts?.warn ?? 0} warnings, ${lint.counts?.info ?? 0} info`;
   $('#tools').replaceChildren(...registry.tools.map(t => {
     const li = el('li');
     li.dataset.tool = t.name;
@@ -31,6 +39,8 @@ function render() {
     li.append(el('code', t.name), el('span', riskLabel(t), `badge ${riskLabel(t)}`));
     if (t.declarative) li.append(el('span', 'declarative', 'badge declarative'));
     if (t.annotations?.untrustedContentHint) li.append(el('span', 'untrusted output', 'badge'));
+    const n = findingsFor(t.name).filter(f => f.severity !== 'info').length;
+    if (n) li.append(el('span', `⚠ ${n}`, 'badge lint'));
     if (t.origin && registry.url && !registry.url.startsWith(t.origin)) li.append(el('span', t.origin, 'badge'));
     li.append(el('div', t.description, 'desc'));
     li.onclick = () => select(t.name);
@@ -89,6 +99,11 @@ function select(name) {
   const s = selected.inputSchema || {};
   const req = new Set(s.required || []);
   $('#callName').textContent = name;
+  $('#findings').replaceChildren(...findingsFor(name).map(f => {
+    const li = el('li', '', f.severity);
+    li.append(el('div', `${f.severity} · ${f.rule}: ${f.message}`), el('div', `fix: ${f.fix}`, 'fix'));
+    return li;
+  }));
   $('#argsForm').replaceChildren(...Object.entries(s.properties || {}).map(([k, v]) => fieldFor(k, v, req.has(k))));
   $('#confirmBar').hidden = true;
   $('#call').hidden = false;

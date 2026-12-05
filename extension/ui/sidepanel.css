@@ -20,3 +20,10 @@ input, select, textarea { font: inherit; box-sizing: border-box; width: 100%; }
 #log pre { white-space: pre-wrap; word-break: break-all; background: #f6f6f6; padding: .3rem; margin: .2rem 0 0; max-height: 10rem; overflow: auto; }
 .ok { color: #13692b; } .err { color: #a11; }
 button { font: inherit; cursor: pointer; }
+.score { font-size: .72rem; padding: 0 .4rem; border-radius: 8px; background: #eee; text-transform: none; letter-spacing: 0; }
+.score.good { background: #dff5e1; } .score.ok { background: #fde9cf; } .score.bad { background: #fbd5d5; }
+.badge.lint { background: #fff1c2; }
+.findings { list-style: none; padding: 0; margin: 0 0 .4rem; font-size: .78rem; }
+.findings li { border-left: 3px solid #ccc; padding: .15rem .4rem; margin: .2rem 0; }
+.findings li.error { border-color: #d33; } .findings li.warn { border-color: #e9a23b; } .findings li.info { border-color: #8aa4d6; }
+.findings .fix { color: #555; }

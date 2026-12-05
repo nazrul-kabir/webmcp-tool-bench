@@ -28,6 +28,18 @@ try {
     assert.match(await panel.textContent('#tools li[data-tool="get_cart"]'), /read-only/);
   });
 
+  await check('side panel shows the lint score and findings for a tool', async () => {
+    assert.match(await panel.textContent('#score'), /agent-ready \d+\/100/);
+    await panel.goto(ext(`ui/sidepanel.html?tabId=${tabId}`));
+    await page.goto(`${shop}/index.html?design=pleading`);
+    await panel.waitForSelector('#tools li[data-tool="add_to_cart"] .badge.lint');
+    await panel.click('#tools li[data-tool="add_to_cart"]');
+    assert.match(await panel.textContent('#findings'), /incremental-mutation/);
+    await page.goto(`${shop}/index.html?design=shaped`);
+    await panel.waitForSelector('#tools li[data-tool="update_cart"]');
+    assert.equal(await panel.$('#tools li[data-tool="update_cart"] .badge.lint'), null);
+  });
+
   await check('schema → form: update_cart renders lines (JSON) + expectedVersion (number)', async () => {
     await panel.click('#tools li[data-tool="update_cart"]');
     assert.equal(await panel.getAttribute('#argsForm [name=expectedVersion]', 'type'), 'number');
