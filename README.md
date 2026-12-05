@@ -46,8 +46,9 @@ Both designs also expose `get_cart`, `search_products` and `go_to_checkout`.
 
 ```bash
 npm run shop                        # http://localhost:8787/?design=shaped
-npm test                            # 11 e2e checks: real Chromium + native WebMCP + extension
-npm run eval -- --backend=stub      # harness sanity check (stub is a perfect-intent oracle)
+npm test                            # 7 linter unit tests + 12 e2e checks (real Chromium + native WebMCP + extension)
+npm run lint:tools                  # lint the demo's tools (or: node scripts/lint.mjs <url> --json --fail-on=warn)
+npm run eval -- --backend=stub      # 58 tasks; stub = perfect understanding, so it measures the tool designs
 ```
 
 In your own Chrome (149–162): enable `chrome://flags/#enable-webmcp-testing`, load `extension/` unpacked, open the
@@ -61,12 +62,23 @@ shop, and click the toolbar icon to open the side panel.
 - `--with-catalog` also feeds `search_products("")` as context. Without it, only the shaped design carries product
   ids (in its enum), which *is* the shape-vs-description variable, but you should report both runs.
 
+### Tool linter
+`extension/src/lint.js` flags incremental mutations, missing concurrency guards, CAPS-rule descriptions, loose counts,
+free-text ids, missing readOnly/consequential/untrusted hints, injection patterns and declarative tools. The side panel
+shows an `agent-ready N/100` score; the CLI is CI-friendly. Demo: shaped 90, pleading 75.
+Details: [docs/06](docs/06-linter-and-harder-tasks.md).
+
+### Harder tasks: races and multi-page checkout
+18 of the 58 tasks have the shopper edit the cart between the agent's read and write, or span shop → checkout. The
+agent replans after navigation and after one conflict. Stub result: **shaped 100%, pleading 93%**. Pleading fails every
+"set to exactly N" race silently, because add/remove tools give no signal that the cart changed.
+
 ### Metrics (eval/results/<backend>.md, .csv)
 Final cart state correct (headline) · first tool correct · plan equals oracle · unwanted mutations on read-only tasks ·
 calls per task vs oracle · tool errors (`error/conflict/invalid`) · model latency.
 
 ## Status
-- ✅ e2e 11/11 and the stub eval run in the container (headless Chromium 158 with native WebMCP).
+- ✅ 7 unit + 12 e2e tests and the 58-task stub eval run in the container (headless Chromium 158, native WebMCP).
 - ✅ transformers.js loads inside the extension under MV3 CSP (`wasm-unsafe-eval`).
 - ⏳ **Not yet measured:** real small-model results. huggingface.co is blocked in the build environment and Gemini Nano
   is unavailable there. Run the two commands above on a machine that has them.

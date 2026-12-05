@@ -41,3 +41,6 @@
   calls per task vs 1.00 for shaped**, even with perfect understanding.
 - transformers.js loads under MV3 CSP. Only the weight download fails, because huggingface.co is blocked.
 - **Not yet measured:** real small-model accuracy (Prompt API / transformers.js).
+
+
+→ Continued in [06-linter-and-harder-tasks.md](06-linter-and-harder-tasks.md).
