@@ -1,6 +1,7 @@
 {
   "name": "webmcp-bench",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "shop": "node scripts/serve.mjs",

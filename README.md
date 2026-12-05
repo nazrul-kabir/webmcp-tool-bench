@@ -75,3 +75,6 @@ calls per task vs oracle · tool errors (`error/conflict/invalid`) · model late
 Tool names, descriptions and results are page-controlled: they are rendered with `textContent` only (tested), passed to
 the model as data, and never fed back for multi-step reasoning in v1. Mutating calls need confirmation, and the service
 worker enforces this too, not just the UI. The eval harness auto-approves and records every approval.
+
+## License
+MIT — see [LICENSE](LICENSE).
