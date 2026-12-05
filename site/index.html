@@ -3,104 +3,102 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WebMCP Tool Bench: do your agent tools survive a race?</title>
-<meta name="description" content="A Chrome extension, linter and eval harness for WebMCP tools. Watch an agent race a shopper: shaped tools catch the conflict, pleading tools silently get it wrong.">
-<meta property="og:title" content="WebMCP Tool Bench">
-<meta property="og:description" content="Shaped vs pleading WebMCP tools under a real race. Shaped: 100%. Pleading: 93%, and the failures are silent.">
+<title>You asked for 5 shirts. You got 6. Can AI assistants shop safely?</title>
+<meta name="description" content="AI assistants are starting to shop for people. Try it yourself: change your cart while the assistant works, and see which kind of store catches it.">
+<meta property="og:title" content="You asked for 5 shirts. You got 6. Nobody noticed.">
+<meta property="og:description" content="A hands-on test of how AI shopping assistants behave when your cart changes mid-task. Careful stores catch it. Careless ones say “done”.">
 <link rel="stylesheet" href="/site/style.css">
 </head>
-<body>
+<body class="home">
 <header class="top">
   <a class="brand" href="/">WebMCP Tool Bench</a>
-  <span id="mode" class="mode"></span>
-  <a class="gh" href="https://github.com/nazrul-kabir/webmcp-tool-bench">GitHub →</a>
+  <a class="gh" href="/site/dev.html">For developers →</a>
 </header>
 
 <section class="hero">
-  <p class="kicker">Lessons from Shopify's WebMCP rollout, tested</p>
-  <h1>Your agent read the cart. Then the shopper changed it.</h1>
-  <p class="lede">WebMCP lets a page hand tools to AI agents. Shopify found that a tool's <em>shape</em> steers agents better than its
-    description. We built a Chrome extension, a linter and a 58-task eval to check that, including what happens when someone else edits
-    the cart between the agent's read and its write.</p>
-  <div class="stats">
-    <div><b>100%</b><span>shaped tools: final cart correct</span></div>
-    <div><b>93%</b><span>pleading tools, and every miss was silent</span></div>
-    <div><b>12 / 12</b><span>races caught by <code>expectedVersion</code></span></div>
-    <div><b>1.00 vs 1.38</b><span>calls per task, shaped vs pleading</span></div>
-  </div>
+  <p class="kicker">AI assistants are starting to shop for people</p>
+  <h1>You asked for 5 shirts. You got 6. Nobody noticed.</h1>
+  <p class="lede">When an AI assistant shops on a website, it presses buttons the store built for it. Some stores build careful buttons that
+    check nothing changed before acting. Others build careless ones. Here's the difference, and you get to cause it.</p>
+  <a class="cta" href="#try">Try it yourself ↓</a>
 </section>
 
-<section class="race" id="race">
-  <div class="race-head">
-    <h2>Run the race</h2>
-    <div class="controls">
-      <label>Scenario
-        <select id="scenario">
-          <option value="same-set">"Set the white tee to exactly 5" (shopper bumps the tee)</option>
-          <option value="other">"I want exactly 4 black tees" (shopper adds a cap)</option>
-          <option value="same-add">"Add one more white tee" (shopper bumps the tee)</option>
-        </select>
-      </label>
-      <label class="check"><input type="checkbox" id="noguard"> shaped without <code>expectedVersion</code></label>
-      <button id="run">▶ Run the race</button>
-    </div>
+<section class="play" id="try">
+  <h2>You're the shopper</h2>
+  <p class="ask">You tell your assistant: <b>“Make it exactly 5 white T-shirts.”</b> You already have 3 in your cart. While it works, you
+    can add a shirt yourself, the way you might on your phone at the same moment.</p>
+  <div class="startrow"><button id="start" class="primary">▶ Start the assistant</button><span id="hint" class="hint">Both stores get the
+    same assistant and the same request.</span></div>
+
+  <div class="actionbar" id="actionbar" hidden>
+    <p><b>The assistant has made its plan.</b> Change your cart before it acts?</p>
+    <div class="actions"><button id="addone" class="primary">＋ Add a shirt</button><button id="leave" class="ghost">Leave it</button></div>
+    <p class="countdown" id="countdown"></p>
   </div>
-  <p class="note" id="scenarioNote"></p>
-  <div class="lanes">
-    <article class="lane" data-side="shaped">
-      <h3>Shaped <small>update_cart({lines, expectedVersion})</small></h3>
-      <div class="cart"></div>
-      <ol class="log"></ol>
-      <div class="verdict"></div>
+
+  <div class="stores">
+    <article class="store" data-side="shaped">
+      <header><h3>🛡️ Careful store</h3><p>Its button says: “Set the cart to exactly this, <em>only if</em> it hasn't changed since you looked.”</p></header>
+      <ul class="bag"></ul>
+      <ol class="feed"></ol>
+      <div class="result"></div>
     </article>
-    <article class="lane" data-side="pleading">
-      <h3>Pleading <small>add_to_cart / remove_from_cart + CAPS rules</small></h3>
-      <div class="cart"></div>
-      <ol class="log"></ol>
-      <div class="verdict"></div>
+    <article class="store" data-side="pleading">
+      <header><h3>🤷 Careless store</h3><p>Its button says: “Add this many.” Plus a long list of ALL-CAPS rules for the assistant to follow.</p></header>
+      <ul class="bag"></ul>
+      <ol class="feed"></ol>
+      <div class="result"></div>
     </article>
   </div>
-  <p class="note">Both lanes use the repo's actual tool code and the same perfect-understanding planner, so the difference comes from the
-    tool design alone. <span id="nativeNote"></span></p>
+  <p class="summary" id="summary"></p>
 </section>
 
-<section class="lint">
-  <h2>Lint the tools</h2>
-  <p>The linter's rules come from what we measured. It runs here live on both designs, and on any URL from the CLI:
-    <code>node scripts/lint.mjs https://your.site --fail-on=warn</code></p>
-  <div class="lint-grid">
-    <article data-lint="shaped"></article>
-    <article data-lint="pleading"></article>
+<section class="found">
+  <h2>What we found</h2>
+  <p>We ran 58 shopping tasks against both kinds of store: adding, removing, swapping, checking out, and 12 tasks where the shopper changed
+    the cart at the same time as the assistant. The assistant always understood the request perfectly, so any mistake comes from the
+    store's buttons.</p>
+  <div class="facts">
+    <div><b class="ok-c">0</b><span>mistakes in the careful store</span></div>
+    <div><b class="bad-c">4</b><span>mistakes in the careless store. Each time, the store said “done”.</span></div>
+    <div><b>12 of 12</b><span>times the careful store noticed the cart had changed underneath the assistant</span></div>
+    <div><b>38%</b><span>more steps needed with careless buttons, because “add” and “remove” take more presses than “make it 5”</span></div>
   </div>
-</section>
-
-<section class="results">
-  <h2>58 tasks, two designs</h2>
-  <p>The stub planner always understands the task, so these numbers measure the tools, not a model. Real small-model runs (Qwen 0.5B via
-    transformers.js, Gemini Nano via the Prompt API) are next.</p>
-  <div class="tablewrap"><table id="results"></table></div>
+  <p class="fine">All four mistakes came from the same situation: you and the assistant changing the cart at the same moment. That's rare
+    today, but it gets more common as assistants do more of your shopping.</p>
 </section>
 
 <section class="how">
-  <h2>What's in the repo</h2>
-  <div class="cards">
-    <article><h3>Chrome extension</h3><p>A side panel lists a page's WebMCP tools with an agent-ready score, builds forms from their schemas,
-      calls them, and asks before anything that isn't read-only. Calls in flight survive navigation as <code>NAVIGATED</code>, not as a hang.</p>
-      <img src="https://raw.githubusercontent.com/nazrul-kabir/webmcp-tool-bench/main/sidepanel.png" alt="Tool Bench side panel listing WebMCP tools" loading="lazy"></article>
-    <article><h3>Eval harness</h3><p>Playwright drives real Chromium with native WebMCP and the extension. There are 58 tasks: cart edits, races
-      with a concurrent shopper, and checkout across two pages. Backends: stub, Prompt API, transformers.js.</p></article>
-    <article><h3>Findings we verified</h3><ul>
-      <li>Content scripts can call page tools; no page-world bridge needed</li>
-      <li>Navigation empties <code>getTools()</code></li>
-      <li>The extension message channel closes <em>before</em> <code>onCommitted</code></li>
-      <li>Declarative <code>&lt;form toolname&gt;</code> tools fail to execute in Chrome 158</li></ul></article>
+  <h2>Why it happens</h2>
+  <div class="cards three">
+    <article><span class="num">1</span><h3>Stores hand buttons to AI</h3><p>A new web feature (called WebMCP) lets a website offer actions
+      like “update cart” directly to AI assistants, instead of the assistant clicking around the page.</p></article>
+    <article><span class="num">2</span><h3>The assistant looks, then acts</h3><p>It reads your cart (3 shirts), works out a plan (add 2), and
+      then does it. There's a gap between looking and acting.</p></article>
+    <article><span class="num">3</span><h3>A careful button checks</h3><p>If the cart changed during that gap, a careful button refuses and
+      the assistant looks again. A careless button just adds 2, and you end up with 6.</p></article>
   </div>
-  <p class="try">Try the real thing: Chrome 149–162 → <code>chrome://flags/#enable-webmcp-testing</code> → load <code>extension/</code> unpacked →
-    open the <a href="/demo-shop/index.html">demo shop</a>.</p>
+</section>
+
+<section class="owners">
+  <h2>Run an online store?</h2>
+  <p>Our checker grades the AI buttons on a page and explains what to fix. Here are the two stores from the test above:</p>
+  <div class="grades">
+    <article data-grade="shaped"></article>
+    <article data-grade="pleading"></article>
+  </div>
+  <p class="fine">Send this to your developer: <code>node scripts/lint.mjs https://your.store</code> (from the
+    <a href="https://github.com/nazrul-kabir/webmcp-tool-bench">free, open-source project</a>). A paste-a-link checker is next.</p>
+</section>
+
+<section class="devs">
+  <h2>For developers</h2>
+  <p>Behind this page: a Chrome extension that lists and calls a page's WebMCP tools, a tool linter, and a 58-task eval harness, all MIT
+    licensed. The <a href="/site/dev.html">developer page</a> has the full race playground with every scenario and the raw numbers.</p>
 </section>
 
 <footer>MIT · <a href="https://github.com/nazrul-kabir/webmcp-tool-bench">github.com/nazrul-kabir/webmcp-tool-bench</a> ·
-  <a href="https://github.com/nazrul-kabir/webmcp-tool-bench/tree/main/docs">project journal</a></footer>
-<script type="module" src="/site/app.js"></script>
+  <a href="/site/dev.html">developer page</a></footer>
+<script type="module" src="/site/home.js"></script>
 </body>
 </html>

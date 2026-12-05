@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebMCP Tool Bench for developers: do your agent tools survive a race?</title>
+<meta name="description" content="A Chrome extension, linter and eval harness for WebMCP tools. Watch an agent race a shopper: shaped tools catch the conflict, pleading tools silently get it wrong.">
+<meta property="og:title" content="WebMCP Tool Bench">
+<meta property="og:description" content="Shaped vs pleading WebMCP tools under a real race. Shaped: 100%. Pleading: 93%, and the failures are silent.">
+<link rel="stylesheet" href="/site/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">WebMCP Tool Bench</a> <span class="mode">for developers</span>
+  <a class="back" href="/">← Plain-language version</a>
+  <span id="mode" class="mode"></span>
+  <a class="gh" href="https://github.com/nazrul-kabir/webmcp-tool-bench">GitHub →</a>
+</header>
+
+<section class="hero">
+  <p class="kicker">Lessons from Shopify's WebMCP rollout, tested</p>
+  <h1>Your agent read the cart. Then the shopper changed it.</h1>
+  <p class="lede">WebMCP lets a page hand tools to AI agents. Shopify found that a tool's <em>shape</em> steers agents better than its
+    description. We built a Chrome extension, a linter and a 58-task eval to check that, including what happens when someone else edits
+    the cart between the agent's read and its write.</p>
+  <div class="stats">
+    <div><b>100%</b><span>shaped tools: final cart correct</span></div>
+    <div><b>93%</b><span>pleading tools, and every miss was silent</span></div>
+    <div><b>12 / 12</b><span>races caught by <code>expectedVersion</code></span></div>
+    <div><b>1.00 vs 1.38</b><span>calls per task, shaped vs pleading</span></div>
+  </div>
+</section>
+
+<section class="race" id="race">
+  <div class="race-head">
+    <h2>Run the race</h2>
+    <div class="controls">
+      <label>Scenario
+        <select id="scenario">
+          <option value="same-set">"Set the white tee to exactly 5" (shopper bumps the tee)</option>
+          <option value="other">"I want exactly 4 black tees" (shopper adds a cap)</option>
+          <option value="same-add">"Add one more white tee" (shopper bumps the tee)</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="noguard"> shaped without <code>expectedVersion</code></label>
+      <button id="run">▶ Run the race</button>
+    </div>
+  </div>
+  <p class="note" id="scenarioNote"></p>
+  <div class="lanes">
+    <article class="lane" data-side="shaped">
+      <h3>Shaped <small>update_cart({lines, expectedVersion})</small></h3>
+      <div class="cart"></div>
+      <ol class="log"></ol>
+      <div class="verdict"></div>
+    </article>
+    <article class="lane" data-side="pleading">
+      <h3>Pleading <small>add_to_cart / remove_from_cart + CAPS rules</small></h3>
+      <div class="cart"></div>
+      <ol class="log"></ol>
+      <div class="verdict"></div>
+    </article>
+  </div>
+  <p class="note">Both lanes use the repo's actual tool code and the same perfect-understanding planner, so the difference comes from the
+    tool design alone. <span id="nativeNote"></span></p>
+</section>
+
+<section class="lint">
+  <h2>Lint the tools</h2>
+  <p>The linter's rules come from what we measured. It runs here live on both designs, and on any URL from the CLI:
+    <code>node scripts/lint.mjs https://your.site --fail-on=warn</code></p>
+  <div class="lint-grid">
+    <article data-lint="shaped"></article>
+    <article data-lint="pleading"></article>
+  </div>
+</section>
+
+<section class="results">
+  <h2>58 tasks, two designs</h2>
+  <p>The stub planner always understands the task, so these numbers measure the tools, not a model. Real small-model runs (Qwen 0.5B via
+    transformers.js, Gemini Nano via the Prompt API) are next.</p>
+  <div class="tablewrap"><table id="results"></table></div>
+</section>
+
+<section class="how">
+  <h2>What's in the repo</h2>
+  <div class="cards">
+    <article><h3>Chrome extension</h3><p>A side panel lists a page's WebMCP tools with an agent-ready score, builds forms from their schemas,
+      calls them, and asks before anything that isn't read-only. Calls in flight survive navigation as <code>NAVIGATED</code>, not as a hang.</p>
+      <img src="https://raw.githubusercontent.com/nazrul-kabir/webmcp-tool-bench/main/sidepanel.png" alt="Tool Bench side panel listing WebMCP tools" loading="lazy"></article>
+    <article><h3>Eval harness</h3><p>Playwright drives real Chromium with native WebMCP and the extension. There are 58 tasks: cart edits, races
+      with a concurrent shopper, and checkout across two pages. Backends: stub, Prompt API, transformers.js.</p></article>
+    <article><h3>Findings we verified</h3><ul>
+      <li>Content scripts can call page tools; no page-world bridge needed</li>
+      <li>Navigation empties <code>getTools()</code></li>
+      <li>The extension message channel closes <em>before</em> <code>onCommitted</code></li>
+      <li>Declarative <code>&lt;form toolname&gt;</code> tools fail to execute in Chrome 158</li></ul></article>
+  </div>
+  <p class="try">Try the real thing: Chrome 149–162 → <code>chrome://flags/#enable-webmcp-testing</code> → load <code>extension/</code> unpacked →
+    open the <a href="/demo-shop/index.html">demo shop</a>.</p>
+</section>
+
+<footer>MIT · <a href="https://github.com/nazrul-kabir/webmcp-tool-bench">github.com/nazrul-kabir/webmcp-tool-bench</a> ·
+  <a href="https://github.com/nazrul-kabir/webmcp-tool-bench/tree/main/docs">project journal</a></footer>
+<script type="module" src="/site/app.js"></script>
+</body>
+</html>
