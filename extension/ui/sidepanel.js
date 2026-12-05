@@ -147,9 +147,12 @@ $('#ask').onclick = async () => {
   try {
     const r = await runAgent({ tabId, task, backend: $('#backend').value, model: $('#model').value.trim(), confirm: confirmCall, onStatus: status });
     if (r.error) return status(r.error);
-    status(`${r.plan.backend}: ${r.calls.length} call(s) in ${r.plan.ms} ms`);
-    log(`model plan (${r.plan.backend})`, { ok: true, result: { calls: r.calls, raw: r.plan.raw } });
-    for (const x of r.results) log(`${x.call.tool}(${JSON.stringify(x.call.args)})`, x);
+    status(`${r.plan.backend}: ${r.calls.length} call(s) over ${r.steps.length} step(s) in ${r.modelMs} ms` +
+      `${r.navigations ? `, ${r.navigations} navigation(s)` : ''}${r.conflicts ? `, ${r.conflicts} conflict retry` : ''}`);
+    r.steps.forEach((s, i) => {
+      log(`step ${i + 1} plan (${s.plan.backend}) → ${s.outcome}`, { ok: true, result: { calls: s.plan.calls, raw: s.plan.raw } });
+      for (const x of s.results) log(`${x.call.tool}(${JSON.stringify(x.call.args)})`, x);
+    });
   } catch (e) { status(`error: ${e.message}`); }
 };
 

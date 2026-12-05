@@ -27,9 +27,9 @@ async function load(modelId, onStatus) {
   return generator;
 }
 
-export async function chooseCalls({ task, tools, context, model = DEFAULT_MODEL, onStatus }) {
+export async function chooseCalls({ task, tools, context, history, model = DEFAULT_MODEL, onStatus }) {
   const generator = await load(model, onStatus);
-  const { system, user } = buildPrompt({ task, tools, context });
+  const { system, user } = buildPrompt({ task, tools, context, history });
   const out = await generator([{ role: 'system', content: system }, { role: 'user', content: user }], { max_new_tokens: 320, do_sample: false });
   const raw = out[0].generated_text.at(-1).content;
   return { calls: parseCalls(raw), raw };

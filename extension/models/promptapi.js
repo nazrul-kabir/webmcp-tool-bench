@@ -6,10 +6,10 @@ export async function availability() {
   try { return await LanguageModel.availability(); } catch (e) { return `error: ${e.message}`; }
 }
 
-export async function chooseCalls({ task, tools, context, onStatus }) {
+export async function chooseCalls({ task, tools, context, history, onStatus }) {
   const avail = await availability();
   if (avail === 'unavailable' || avail === 'unsupported') throw new Error(`Prompt API ${avail} in this browser`);
-  const { system, user } = buildPrompt({ task, tools, context });
+  const { system, user } = buildPrompt({ task, tools, context, history });
   const session = await LanguageModel.create({
     initialPrompts: [{ role: 'system', content: system }],
     monitor(m) { m.addEventListener('downloadprogress', e => onStatus?.(`downloading model ${Math.round(e.loaded * 100)}%`)); },

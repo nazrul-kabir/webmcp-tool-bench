@@ -1,15 +1,18 @@
 // Shared by every model backend: same prompt, same output contract.
 export const MAX_CALLS = 4;
 
-export function buildPrompt({ task, tools, context }) {
+export function buildPrompt({ task, tools, context, history }) {
   const toolText = tools.map(t => `- ${t.name}: ${t.description}\n  input schema: ${JSON.stringify(t.inputSchema)}`).join('\n');
   const ctx = context?.length ? context.map(c => `${c.tool}(${JSON.stringify(c.args)}) returned: ${JSON.stringify(c.result)}`).join('\n') : '(none)';
   return {
     system:
       'You operate a web page through the tools listed below. Decide the complete list of tool calls, in order, that ' +
       `completes the user's task (at most ${MAX_CALLS}). Only use listed tools; arguments must match each input schema. ` +
+      'If the task continues on another page, include the navigation call last; you will be asked again on the new page. ' +
       'Reply with JSON only: {"calls":[{"tool":"<name>","args":{...}}]}',
-    user: `Tools:\n${toolText}\n\nCurrent page state:\n${ctx}\n\nTask: ${task}`,
+    user: `Tools:\n${toolText}\n\nCurrent page state:\n${ctx}\n\n` +
+      (history?.length ? `Already done in earlier steps (do not repeat what succeeded):\n${history.map(h => `${h.tool}(${JSON.stringify(h.args)}) → ${h.status}`).join('\n')}\n\n` : '') +
+      `Task: ${task}`,
   };
 }
 
