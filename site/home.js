@@ -5,6 +5,7 @@ import { byId } from '../demo-shop/catalog.js';
 import { makeToolSets } from '../demo-shop/tool-defs.js';
 import { intentToCalls } from '../extension/models/stub.js';
 import { lintTools } from '../extension/src/lint.js';
+import { PLAIN, gradeOf } from '../extension/src/lint-plain.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -149,19 +150,6 @@ $('#start').onclick = async () => {
 for (const s of Object.values(stores)) s.store.reset(INITIAL);
 
 // ---------- grades for store owners (the real linter, in plain words) ----------
-const PLAIN = {
-  'incremental-mutation': 'Uses “add 2” instead of “make it 5”, so a stale look at the cart leads to the wrong amount.',
-  'no-concurrency-guard': 'Doesn’t check whether the cart changed since the assistant looked.',
-  'pleading-description': 'Relies on ALL-CAPS warnings to the assistant instead of a safer design.',
-  'count-not-integer': 'Would accept an order for 1.5 shirts.',
-  'unbounded-count': 'Would accept 0 or negative quantities.',
-  'long-description': 'Gives the assistant a long essay to read; small assistants skim it.',
-  'free-text-id': 'Makes the assistant guess product codes instead of choosing from a list.',
-  'missing-consequential-hint': 'Doesn’t tell the assistant which actions need your OK first (like paying).',
-  'missing-readonly-hint': 'Doesn’t say which actions are safe, look-only ones.',
-  'no-state-read': 'Gives the assistant no way to look at the cart first.',
-};
-const gradeOf = n => (n >= 90 ? 'A' : n >= 80 ? 'B' : n >= 70 ? 'C' : n >= 60 ? 'D' : 'F');
 const snapshot = tools => tools.map(({ name, description, inputSchema, annotations }) => ({ name, description, inputSchema, annotations }));
 for (const side of ['shaped', 'pleading']) {
   const r = lintTools(snapshot(stores[side].tools));
