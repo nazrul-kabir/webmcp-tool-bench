@@ -76,5 +76,8 @@ Tool names, descriptions and results are page-controlled: they are rendered with
 the model as data, and never fed back for multi-step reasoning in v1. Mutating calls need confirmation, and the service
 worker enforces this too, not just the UI. The eval harness auto-approves and records every approval.
 
+## Project journal
+The brainstorming, feasibility probes, plan, build log and market research are in [docs/](docs/README.md).
+
 ## License
 MIT — see [LICENSE](LICENSE).
