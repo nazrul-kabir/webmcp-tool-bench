@@ -7,7 +7,7 @@ import { startEgressProxy } from './egress-proxy.mjs';
 
 export const WEBMCP_FLAGS = ['--enable-features=WebMCP,WebMCPTesting'];
 export const CHECKER_UA_SUFFIX = 'WebMCPToolBench-Checker/1.0 (+https://webmcp-tool-bench.vercel.app/check)';
-const MAX_REQUESTS = 300;
+const MAX_REQUESTS = 400; // counts only requests we let through (images, fonts and media are skipped first)
 const SKIP_TYPES = new Set(['media', 'font', 'image']);
 
 export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navTimeoutMs = 15000, settleMs = 4000 } = {}) {
@@ -25,7 +25,7 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
   let requests = 0, blocked = 0;
   await context.route('**/*', async route => {
     const req = route.request();
-    if (++requests > MAX_REQUESTS || SKIP_TYPES.has(req.resourceType())) { blocked++; return route.abort('blockedbyclient'); }
+    if (SKIP_TYPES.has(req.resourceType()) || ++requests > MAX_REQUESTS) { blocked++; return route.abort('blockedbyclient'); }
     if (!(await gate(req.url()))) { blocked++; return route.abort('blockedbyclient'); }
     return route.continue();
   });

@@ -24,7 +24,7 @@ to something this repo observed or to Shopify's published lessons:
 The page score is half the mean, half the worst tool, so one bad tool isn't averaged away.
 
 ```
-npm run lint:tools                         # demo shop: shaped 90/100, pleading 75/100, checkout 100/100
+npm run lint:tools                         # demo shop: shaped 95/100, pleading 75/100, checkout 100/100 (shaped was 90 before the Dec 6 calibration on real stores, docs/07)
 node scripts/lint.mjs https://site --json  # any page; --fail-on=error|warn|never for CI
 ```
 The side panel shows `agent-ready N/100`, a ⚠ count per tool, and each finding with its fix.

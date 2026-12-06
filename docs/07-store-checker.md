@@ -1,0 +1,43 @@
+# 07: Store checker spike: real stores, Dec 6, 2026
+
+Goal: before building the `/check` page, confirm that a serverless headless Chromium can see real stores' WebMCP tools, measure how long a check takes, and calibrate the linter against Shopify's real tools.
+
+## Setup
+- `api/check.mjs` deployed as a Vercel **preview** function: Node 22, 2 GB, 60 s, `@sparticuz/chromium` 158.0.0 driven by `playwright-core` 1.63.0, with `--enable-features=WebMCP,WebMCPTesting`.
+- Each scan gets a fresh browser context, and all of its traffic goes through `checker/egress-proxy.mjs`.
+- It lists tools and never calls one.
+- The preview was deployed by direct file upload, because GitHub-sourced deploys started failing with `no_github_account_connected`.
+
+## Results
+| Store | What it is | Tools on the page | Shopify agent endpoint (`/api/ucp/mcp`) | Report | Scan time |
+|---|---|---|---|---|---|
+| allbirds.com | Shopify, Liquid theme | 12 | 16 tools | **A** (94 after calibration) | 9.1 s |
+| allbirds.com/collections/mens | same store, another page | 12 (same) | 16 | A | 14.2 s |
+| rothys.com | Shopify, Liquid theme | 12 (**identical** to Allbirds) | 16 | A | 8.6 s |
+| colourpop.com | Shopify | 0 | 14 tools | Partly ready (agent endpoint only) | 8.0 s |
+| hydrogen.shop | Shopify Hydrogen demo | 0 | 14 tools | Partly ready | 2.4 s |
+| gymshark.com | Shopify, custom storefront | 0 | 404 | Not ready | 9.8 s |
+| nike.com | not Shopify | 0 | – | Not ready | 6.6 s |
+| bombas.com | bot wall ("Vercel Security Checkpoint", HTTP 429) | – | – | **Blocked** (new state) | 1.7 s |
+| brooklinen.com | – | – | – | unknown: our fetch tool gave up at 60 s | – |
+
+**Shopify's 12 storefront tools:**
+- `ask_business`, `browse_store`, `cancel_cart`, `create_cart`, `get_cart`, `get_product`, `get_ucp_profile`, `manage_orders`, `proceed_to_checkout`, `search_catalog`, `show_variant`, `update_cart`.
+- All carry annotations: `readOnlyHint` on the reads, and `untrustedContentHint` on anything returning store content.
+- Shopify's `update_cart` is a full replacement ("2 means 2, not 2 more"), which is the shape this project argues for. It has **no version guard**, though, so a shopper's simultaneous change can be overwritten.
+
+## What we learned
+1. **The approach works.** Serverless Chromium 158 with the WebMCP flag sees real Shopify tools, and scans take 2–14 s (warm). Nothing was blocked by the proxy on real stores.
+2. **Most Shopify grades are Shopify's, not the owner's.** Every standard Shopify store gets the same 12 tools, so the report now says "uses Shopify's standard AI tools; nothing for you to fix". It attributes problems to Shopify and grades only what the store adds itself (apps, custom code).
+3. **Pages without tools aren't necessarily dark.** Several Shopify stores have no page tools but answer on Shopify's agent endpoint, so the report has a "partly ready" state for them.
+4. **Bot walls exist.** A 401/403/429/503 status or a challenge-page title now reads "this store blocked our checker", not "not ready".
+
+## Linter calibration (from these scans)
+- **`no-concurrency-guard`** applies only to tools that overwrite or adjust state (`update_`, `set_`, `add_`, `remove_`, …). It no longer fires on navigation tools (`browse_store`, `show_variant`, `proceed_to_checkout`), on `create_cart`, or on `cancel_cart`. Side effect: the careful demo store scores **95** instead of 90 on the CLI, because its newsletter form is no longer flagged.
+- **`missing-consequential-hint`** no longer treats every `cancel` as consequential, only cancelling an order, subscription, booking, reservation or membership. Emptying a cart is reversible.
+- **The request cap** counts only requests we let through (images, fonts and media are skipped first), and is raised to 400. Allbirds made 424 requests, so the old cap could cut scripts off.
+- **Shopify's agent-endpoint tools are listed but not graded.** Grading them produced a confusing "D" from missing annotations, which the MCP endpoint doesn't carry.
+
+## Still to do
+- Re-check brooklinen.com and a few more stores once the next build is deployed.
+- Rate-limit `/api/check` before production.

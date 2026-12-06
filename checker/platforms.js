@@ -5,11 +5,14 @@ export const PLATFORMS = {
   Shopify: {
     detect: s => !!s.signals?.shopify,
     tools: new Set([
-      // Checkout (Shopify changelog, Sep 2026)
-      'get_checkout', 'update_checkout', 'complete_checkout', 'navigate_to_storefront', 'navigate_checkout',
+      // Storefront WebMCP tools: the same 12 on every standard (Liquid) Shopify store we scanned (Dec 6, 2026).
+      'ask_business', 'browse_store', 'cancel_cart', 'create_cart', 'get_cart', 'get_product', 'get_ucp_profile', 'manage_orders',
+      'proceed_to_checkout', 'search_catalog', 'show_variant', 'update_cart',
+      // Checkout (Shopify changelog, Sep 2026) and the store's agent endpoint (/api/ucp/mcp).
+      'get_checkout', 'update_checkout', 'complete_checkout', 'navigate_to_storefront', 'navigate_checkout', 'create_checkout',
+      'cancel_checkout', 'get_order', 'lookup_catalog', 'search_locations', 'lookup_locations',
     ]),
-    // Storefront tools are filled in from the spike; until then, treat cart/catalog tool names on a Shopify page as Shopify's.
-    pattern: /^(search_(shop_)?catalog|lookup_catalog|get_product(_details)?|get_cart|update_cart|create_cart|add_to_cart|remove_from_cart|get_shop_policies|search_shop_policies_and_faqs|navigate_to_checkout|get_collection)s?$/,
+    pattern: /^$/, // exact names only: a store's own tools must not be mistaken for Shopify's
   },
 };
 

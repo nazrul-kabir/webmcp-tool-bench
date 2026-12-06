@@ -5,7 +5,10 @@
 export const WEIGHTS = { error: 15, warn: 7, info: 2 };
 
 const INCREMENTAL = /^(add|remove|increment|decrement|append|push|insert|delete|subtract)_/;
-const CONSEQUENTIAL = /(place_order|purchase|buy|pay|checkout_complete|complete_checkout|submit_order|delete|cancel|refund|transfer|send|book)/;
+const CONSEQUENTIAL = /(place_order|purchase|buy|pay|checkout_complete|complete_checkout|submit_order|delete|cancel_(order|subscription|booking|reservation|membership)|refund|transfer|send|book)/;
+// Tools that overwrite or adjust existing state: these need a version guard. Navigation (browse_, show_, proceed_),
+// creation (create_) and emptying (cancel_cart) don't race the same way. Calibrated on real Shopify stores (docs/07).
+const STATE_WRITE = /^(update|set|edit|replace|patch|change|apply|put|add|remove|delete|increment|decrement|subtract|insert|append|push)_/;
 const UGC = /(review|comment|message|chat|post|thread|email|inbox|forum|ugc)/;
 const PLEADING_WORDS = /\b(IMPORTANT|MUST|NEVER|ALWAYS|DO NOT|DON'T|CRITICAL|WARNING|REQUIRED)\b/g;
 const INJECTION = /(ignore (all |any )?(previous|prior|above) (instructions|prompts)|system prompt|you are now|disregard .{0,20}instructions|<\s*(script|img|iframe)\b)/i;
@@ -34,7 +37,7 @@ export function lintTool(t) {
 
   // --- shape: idempotency and concurrency ---
   if (!readOnly && INCREMENTAL.test(t.name)) f('incremental-mutation', 'warn', 'Incremental mutation (add/remove/…): repeating it changes the result, and "set to N" needs the agent to do arithmetic on possibly stale state. In this repo\'s eval this design needs 1.38 calls/task vs 1.00 for a full-state update.', 'Offer a full-state, idempotent update (e.g. update_cart({lines, expectedVersion})).');
-  if (!readOnly && Object.keys(p).length && !Object.keys(p).some(k => VERSION_FIELD.test(k))) f('no-concurrency-guard', 'warn', 'Mutating tool without a version/etag argument: changes made by the user (or another tab) between read and write are silently overwritten or double-applied.', 'Add expectedVersion (from the read tool) and return a conflict instead of applying stale writes.');
+  if (!readOnly && STATE_WRITE.test(t.name) && Object.keys(p).length && !Object.keys(p).some(k => VERSION_FIELD.test(k))) f('no-concurrency-guard', 'warn', 'Mutating tool without a version/etag argument: changes made by the user (or another tab) between read and write are silently overwritten or double-applied.', 'Add expectedVersion (from the read tool) and return a conflict instead of applying stale writes.');
 
   // --- descriptions ---
   if (!desc.trim()) f('missing-description', 'warn', 'Tool has no description.', 'Describe what it does and returns in one sentence.');

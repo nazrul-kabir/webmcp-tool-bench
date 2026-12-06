@@ -69,7 +69,7 @@ shop, and click the toolbar icon to open the side panel.
 ### Tool linter
 `extension/src/lint.js` flags incremental mutations, missing concurrency guards, CAPS-rule descriptions, loose counts,
 free-text ids, missing readOnly/consequential/untrusted hints, injection patterns and declarative tools. The side panel
-shows an `agent-ready N/100` score; the CLI is CI-friendly. Demo: shaped 90, pleading 75.
+shows an `agent-ready N/100` score; the CLI is CI-friendly. Demo: shaped 95, pleading 75.
 Details: [docs/06](docs/06-linter-and-harder-tasks.md).
 
 ### Harder tasks: races and multi-page checkout

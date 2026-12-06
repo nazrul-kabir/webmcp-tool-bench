@@ -47,8 +47,8 @@ const FIXTURES = {
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Tee"}</script>
     <script>setTimeout(() => {
       document.modelContext.registerTool({ name: 'get_cart', description: 'Read the cart.', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true }, execute: () => ({ content: [] }) });
-      document.modelContext.registerTool({ name: 'add_to_cart', description: 'Add a product.', inputSchema: { type: 'object', properties: { productId: { type: 'string' }, quantity: { type: 'number' } }, required: ['productId'] }, annotations: { readOnlyHint: false }, execute: () => { throw new Error('the checker must never call tools'); } });
-      document.modelContext.registerTool({ name: 'wishlist_add', description: 'Save for later.', inputSchema: { type: 'object', properties: { productId: { type: 'string' } }, required: ['productId'] }, annotations: { readOnlyHint: false }, execute: () => { throw new Error('never'); } });
+      document.modelContext.registerTool({ name: 'update_cart', description: 'Set the cart to exactly these lines.', inputSchema: { type: 'object', properties: { id: { type: 'string' }, cart: { type: 'object' } }, required: ['cart'] }, annotations: { readOnlyHint: false }, execute: () => { throw new Error('the checker must never call tools'); } });
+      document.modelContext.registerTool({ name: 'update_gift_note', description: 'Set the gift note.', inputSchema: { type: 'object', properties: { productId: { type: 'string' } }, required: ['productId'] }, annotations: { readOnlyHint: false }, execute: () => { throw new Error('never'); } });
     }, 600);</script>`,
   '/robots.txt': 'User-agent: GPTBot\nDisallow: /\n',
   '/redirect-home': null,
@@ -91,10 +91,11 @@ test('scan + report: demo shop, homepage, developer page, fake Shopify, redirect
       const s = await scan(at(fx, '/shopify'), { browser, ...local });
       const r = buildReport(s);
       assert.equal(r.platform, 'Shopify'); assert.equal(r.toolCount, 3);
-      assert.equal(r.tools.find(x => x.name === 'add_to_cart').platform, 'Shopify');
-      assert.equal(r.tools.find(x => x.name === 'wishlist_add').platform, null);
-      assert.ok(r.fixes.platform.some(f => f.rule === 'incremental-mutation'), 'add_to_cart problem attributed to Shopify');
-      assert.ok(r.fixes.yours.some(f => f.rule === 'no-concurrency-guard'), 'wishlist_add problem is the owner\'s');
+      assert.equal(r.tools.find(x => x.name === 'update_cart').platform, 'Shopify');
+      assert.equal(r.tools.find(x => x.name === 'update_gift_note').platform, null);
+      assert.ok(r.fixes.platform.some(f => f.rule === 'no-concurrency-guard'), 'Shopify update_cart problem attributed to Shopify');
+      assert.ok(r.fixes.yours.some(f => f.rule === 'no-concurrency-guard'), 'update_gift_note problem is the owner\'s');
+      assert.equal(r.platformOnly, false);
       assert.equal(s.signals.productData, true);
       assert.deepEqual(s.robots.blocked, ['GPTBot']);
       assert.ok(s.ucp, 'Shopify endpoint attempted');
