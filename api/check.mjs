@@ -25,9 +25,25 @@ const json = (body, status, cache) => new Response(JSON.stringify(body), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': cache, 'x-content-type-options': 'nosniff' },
 });
 
+// Per-visitor limit on real scans (cached answers never reach this function, so they don't count). In memory, per warm
+// instance: a speed bump against one visitor hammering the checker, not a global quota.
+export const LIMIT = { scans: 10, windowMs: 10 * 60_000 };
+const recent = new Map(); // ip → timestamps of recent scans
+export function overLimit(ip, now = Date.now()) {
+  const kept = (recent.get(ip) ?? []).filter(t => now - t < LIMIT.windowMs);
+  if (kept.length >= LIMIT.scans) { recent.set(ip, kept); return Math.ceil((kept[0] + LIMIT.windowMs - now) / 1000); }
+  kept.push(now); recent.set(ip, kept);
+  if (recent.size > 5000) for (const [k, v] of recent) if (!v.some(t => now - t < LIMIT.windowMs)) recent.delete(k);
+  return 0;
+}
+const clientIp = request => (request.headers.get('x-real-ip') || request.headers.get('x-forwarded-for')?.split(',')[0] || 'unknown').trim();
+
 export async function GET(request) {
   const params = new URL(request.url).searchParams;
   const input = params.get('url');
+  const wait = overLimit(clientIp(request));
+  if (wait) return new Response(JSON.stringify({ error: `You’ve run a lot of checks in a short time. Please wait about ${Math.max(1, Math.round(wait / 60))} minute${wait > 90 ? 's' : ''} and try again. Links you’ve already checked still open instantly.` }), {
+    status: 429, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'retry-after': String(wait) } });
   try {
     const result = await scan(input, { browser: await getBrowser() });
     // raw=1 adds the full tool definitions (public data from the page), for calibrating the linter against real stores.

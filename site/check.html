@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Is your store ready for AI shoppers? Free check</title>
+<meta name="description" content="Paste your store’s address. We look at it the way an AI shopping assistant does, grade its AI tools, and tell you what to fix in plain words.">
+<meta property="og:title" content="Is your store ready for AI shoppers?">
+<meta property="og:description" content="A free check: see which AI tools your store offers, a grade from A to F, and what to fix, in plain words.">
+<link rel="stylesheet" href="/site/style.css">
+</head>
+<body class="home checkpage">
+<header class="top">
+  <a class="brand" href="/">WebMCP Tool Bench</a>
+  <a class="gh" href="/">Why this matters →</a>
+</header>
+
+<section class="hero">
+  <p class="kicker">Free check for online stores</p>
+  <h1>Is your store ready for AI shoppers?</h1>
+  <p class="lede">Paste your store’s address. We open it the way an AI shopping assistant does, list the tools your store offers it, and
+    tell you what could go wrong, in plain words. It takes about 10 seconds.</p>
+  <form id="checkform" class="checkform" action="/site/check.html" method="get">
+    <input id="url" name="url" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false"
+      placeholder="mystore.com" aria-label="Your store’s web address" required>
+    <button id="go" class="primary" type="submit">Check my store</button>
+  </form>
+  <p class="fine">We only look. We never press your store’s buttons, so nothing is added to a cart or ordered.</p>
+</section>
+
+<section class="result-wrap" id="result" hidden aria-live="polite"></section>
+
+<section class="how">
+  <h2>What we check</h2>
+  <div class="cards three">
+    <article><span class="num">1</span><h3>AI tools on your page</h3><p>Stores can hand AI assistants actions like “search”, “update cart” and
+      “check out” through a new web feature called WebMCP. We list the ones your page offers.</p></article>
+    <article><span class="num">2</span><h3>How safe they are</h3><p>We grade them on what we measured in <a href="/">our tests</a>: do they
+      check the cart didn’t change, do they say which actions need your OK, do they make the assistant guess?</p></article>
+    <article><span class="num">3</span><h3>What else an AI sees</h3><p>Whether your site blocks AI assistants, whether it describes products in
+      a way machines can read, and, on Shopify, whether its agent connection answers.</p></article>
+  </div>
+  <p class="fine">On Shopify, most tools come from Shopify itself and are the same on every store. We say so, and only ask you to fix what you
+    control. Results are cached for an hour. Built on the free, open-source
+    <a href="https://github.com/nazrul-kabir/webmcp-tool-bench">WebMCP Tool Bench</a>.</p>
+</section>
+
+<footer>MIT · <a href="https://github.com/nazrul-kabir/webmcp-tool-bench">github.com/nazrul-kabir/webmcp-tool-bench</a> ·
+  <a href="/site/dev.html">developer page</a></footer>
+<script type="module" src="/site/check.js"></script>
+</body>
+</html>

@@ -82,13 +82,19 @@
 
 <section class="owners">
   <h2>Run an online store?</h2>
-  <p>Our checker grades the AI buttons on a page and explains what to fix. Here are the two stores from the test above:</p>
+  <p>Paste your store’s address: we’ll list the AI tools it offers, grade them, and tell you what to fix in plain words.</p>
+  <form class="checkform" action="/site/check.html" method="get">
+    <input name="url" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false"
+      placeholder="mystore.com" aria-label="Your store’s web address" required>
+    <button class="primary" type="submit">Check my store</button>
+  </form>
+  <p>Here’s how the two stores from the test above grade:</p>
   <div class="grades">
     <article data-grade="shaped"></article>
     <article data-grade="pleading"></article>
   </div>
   <p class="fine">Send this to your developer: <code>node scripts/lint.mjs https://your.store</code> (from the
-    <a href="https://github.com/nazrul-kabir/webmcp-tool-bench">free, open-source project</a>). A paste-a-link checker is next.</p>
+    <a href="https://github.com/nazrul-kabir/webmcp-tool-bench">free, open-source project</a>).</p>
 </section>
 
 <section class="devs">

@@ -14,7 +14,7 @@ for (const js of ['app', 'home', 'check'].filter(n => exists(`site/${n}.js`))) e
 esbuild('site/style.css', '--minify', `--outfile=${out}style.css`);
 for (const page of ['index', 'dev', 'check'].filter(n => exists(`site/${n}.html`))) {
   writeFileSync(`${out}${page}.html`, readFileSync(`site/${page}.html`, 'utf8')
-    .replaceAll('/site/', '/')
+    .replaceAll('/site/check.html', '/check').replaceAll('/site/dev.html', '/dev').replaceAll('/site/', '/')
     .replace('href="/demo-shop/index.html"', 'href="https://github.com/nazrul-kabir/webmcp-tool-bench/tree/main/demo-shop"'));
 }
 console.log(`built ${out}`);
