@@ -5,6 +5,7 @@ form, and lets a small local model pick tools and arguments**. It comes with a d
 through two tool designs, plus an eval harness to compare them.
 
 **Live demo: [webmcp-tool-bench.vercel.app](https://webmcp-tool-bench.vercel.app)**: race shaped vs pleading tools in any browser.
+**Store checker: [webmcp-tool-bench.vercel.app/check](https://webmcp-tool-bench.vercel.app/check)**: paste a store's address, get a grade and plain-language fixes.
 
 ![Side panel](sidepanel.png)
 
@@ -57,6 +58,18 @@ npm run eval -- --backend=stub      # 58 tasks; stub = perfect understanding, so
 
 In your own Chrome (149–162): enable `chrome://flags/#enable-webmcp-testing`, load `extension/` unpacked, open the
 shop, and click the toolbar icon to open the side panel.
+
+### Store checker (`/check`)
+Paste a store's address and the checker opens it in headless Chromium 158 with WebMCP on, lists its tools (it never calls
+them), and grades them with the linter. It also reads robots.txt, machine-readable product data and, on Shopify, the store's
+agent endpoint. Shopify's own tools are labelled "comes from Shopify", so owners only get fixes they control.
+- `checker/`: `scan.mjs` (browser pass), `guard.mjs` + `egress-proxy.mjs` (only public addresses, re-checked on every
+  request and redirect), `report.mjs` (grade, fixes, the partly-ready, not-ready and blocked states), `platforms.js`.
+- `api/check.mjs`: Vercel function (`@sparticuz/chromium` 158 + `playwright-core`), cached for an hour, 10 scans per
+  visitor per 10 minutes. `npm run site` serves a local `/api/check`.
+- Tests: `node --test eval/check.test.mjs` (guard, robots, scans of local pages, redirect trick) and
+  `node --test eval/check-page.test.mjs` (every report state, desktop and iPhone).
+Real-store results and calibration: [docs/07](docs/07-store-checker.md).
 
 ### Small-model backends
 - **Prompt API**: no setup if `LanguageModel.availability()` isn't `unavailable` on your machine (needs Gemini Nano). Uses `responseConstraint` with a per-tool JSON schema and falls back to free text + parsing.

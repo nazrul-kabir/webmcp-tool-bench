@@ -38,6 +38,15 @@ Goal: before building the `/check` page, confirm that a serverless headless Chro
 - **The request cap** counts only requests we let through (images, fonts and media are skipped first), and is raised to 400. Allbirds made 424 requests, so the old cap could cut scripts off.
 - **Shopify's agent-endpoint tools are listed but not graded.** Grading them produced a confusing "D" from missing annotations, which the MCP endpoint doesn't carry.
 
+## The /check page (Dec 6)
+- `site/check.html` + `check.js`: paste a link (or open a shared `/check?url=` link) and the report renders in place: grade,
+  "what to fix" (yours vs Shopify's), the tool list, other checks, a developer list with copy buttons. Not-ready, partly-ready,
+  blocked and error states each get their own plain message. Store text is rendered as text only (tested with an `<img onerror>` description).
+- The homepage's "Run an online store?" section has the same link box.
+- Abuse limit: 10 real scans per visitor per 10 minutes, in memory per warm instance. Cached answers (1 hour) don't count.
+- Deploy note: Vercel bundles the function with its own `npm install`, which also installed the dev-only
+  `@huggingface/transformers`, and its `onnxruntime-node` install script failed (GPU binary 404). It was removed from
+  `package.json`; `npm run vendor` already tells you to install it explicitly.
+
 ## Still to do
-- Re-check brooklinen.com and a few more stores once the next build is deployed.
-- Rate-limit `/api/check` before production.
+- Re-check brooklinen.com and a few more stores on production.
