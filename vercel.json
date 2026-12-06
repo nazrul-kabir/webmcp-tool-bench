@@ -1,9 +1,26 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "echo 'static site: no install'",
-  "buildCommand": "echo 'static site: no build'",
-  "outputDirectory": ".",
-  "rewrites": [{ "source": "/", "destination": "/site/index.html" }],
-  "headers": [{ "source": "/(.*)", "headers": [{ "key": "X-Content-Type-Options", "value": "nosniff" }] }]
+  "installCommand": "npm ci --omit=dev",
+  "buildCommand": "node scripts/build-site.mjs",
+  "outputDirectory": "dist/site",
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
+    }
+  ],
+  "functions": {
+    "api/check.mjs": {
+      "maxDuration": 60,
+      "memory": 2048,
+      "includeFiles": "{node_modules/@sparticuz/chromium/bin/**,checker/**,extension/src/**}"
+    }
+  },
+  "cleanUrls": true
 }

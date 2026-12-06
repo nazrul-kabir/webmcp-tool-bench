@@ -16,5 +16,9 @@
   },
   "devDependencies": {
     "@huggingface/transformers": "^3.8.1"
+  },
+  "dependencies": {
+    "@sparticuz/chromium": "158.0.0",
+    "playwright-core": "1.63.0"
   }
 }

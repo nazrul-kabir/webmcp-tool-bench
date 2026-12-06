@@ -26,10 +26,13 @@ const json = (body, status, cache) => new Response(JSON.stringify(body), {
 });
 
 export async function GET(request) {
-  const input = new URL(request.url).searchParams.get('url');
+  const params = new URL(request.url).searchParams;
+  const input = params.get('url');
   try {
     const result = await scan(input, { browser: await getBrowser() });
-    return json(buildReport(result), 200, 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
+    // raw=1 adds the full tool definitions (public data from the page), for calibrating the linter against real stores.
+    const body = params.get('raw') === '1' ? { ...buildReport(result), raw: { tools: result.tools, ucp: result.ucp, requests: result.requests } } : buildReport(result);
+    return json(body, 200, 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
   } catch (e) {
     if (e instanceof GuardError) return json({ error: e.message }, 400, 'public, s-maxage=300');
     if (e instanceof ScanError) return json({ error: e.message }, 502, 'public, s-maxage=120');
