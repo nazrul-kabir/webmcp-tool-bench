@@ -31,10 +31,11 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
   const context = await browser.newContext({ userAgent: `${baseUA} ${CHECKER_UA_SUFFIX}`, acceptDownloads: false, serviceWorkers: 'block',
     viewport: { width: 1280, height: 800 }, locale: 'en-US', proxy: { server: egress.server, bypass: '<-loopback>' } });
   const gate = hostGate(guard);
-  let requests = 0, blocked = 0;
+  let requests = 0, blocked = 0, pageRequests = 0; // the cap is per page: the product page gets its own 400
   await context.route('**/*', async route => {
     const req = route.request();
-    if (SKIP_TYPES.has(req.resourceType()) || ++requests > MAX_REQUESTS) { blocked++; return route.abort('blockedbyclient'); }
+    if (SKIP_TYPES.has(req.resourceType()) || ++pageRequests > MAX_REQUESTS) { blocked++; return route.abort('blockedbyclient'); }
+    requests++;
     if (!(await gate(req.url()))) { blocked++; return route.abort('blockedbyclient'); }
     return route.continue();
   });
@@ -70,6 +71,7 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
       try {
         const target = new URL(signals.productLink);
         await guardUrl(target, guard);
+        pageRequests = 0;
         const r = await page.goto(target.href, { waitUntil: 'domcontentloaded', timeout: Math.min(navTimeoutMs, left - 12000) });
         await page.waitForLoadState('load', { timeout: 4000 }).catch(() => {});
         const pUrl = new URL(page.url());
@@ -79,6 +81,7 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
         product = { url: pUrl.href, tools: pTools ?? [], signals: { ...pSignals, httpStatus: r?.status() ?? null } };
       } catch (e) {
         if (e instanceof GuardError) throw e;
+        onPhase(`product-failed: ${String(e.message).split('\n')[0].slice(0, 160)}`, Date.now() - t0);
         product = { url: signals.productLink, error: 'couldn’t open', tools: [], signals: {} };
       }
       timings.product = Date.now() - t0;

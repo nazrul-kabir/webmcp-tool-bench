@@ -57,6 +57,7 @@ const FIXTURES = {
     }, 600);</script>`,
   '/robots.txt': 'User-agent: GPTBot\nDisallow: /\n',
   '/stream': `<!doctype html><title>Keeps a stream open</title><script>const ws = new WebSocket('ws://' + location.host + '/ws'); ws.onmessage = () => {};</script>`,
+  '/busyhome': `<!doctype html><title>Busy home</title><a href="/products/tee">Tee</a><script>for (let i = 0; i < 450; i++) fetch('/x' + i).catch(() => {});</script>`,
   '/busy': `<!doctype html><title>Never yields</title><script>addEventListener('load', () => setTimeout(() => { for (;;) {} }, 50));</script>`,
   '/redirect-home': null,
 };
@@ -67,6 +68,7 @@ function fixtureServer() {
     hits[path] = (hits[path] ?? 0) + 1;
     if (path === '/sse') { res.writeHead(200, { 'content-type': 'text/event-stream' }); const t = setInterval(() => res.write('data: x\n\n'), 200); res.on('close', () => clearInterval(t)); return; }
     if (path === '/redirect-home') { res.writeHead(302, { location: 'http://internal.test/shopify' }).end(); return; }
+    if (/^\/x\d+$/.test(path)) { res.writeHead(200).end('1'); return; }
     if (!(path in FIXTURES)) { res.writeHead(404).end(); return; }
     res.writeHead(200, { 'content-type': path.endsWith('.txt') ? 'text/plain' : 'text/html' }).end(FIXTURES[path]);
   });
@@ -120,6 +122,11 @@ test('scan + report: demo shop, homepage, developer page, fake Shopify, redirect
       assert.deepEqual(s.robots.blocked, ['GPTBot']);
       assert.ok(s.ucp, 'Shopify endpoint attempted');
       assert.ok(s.requests.viaProxy > 0, 'browser traffic (even loopback) goes through the vetting proxy');
+    });
+    await t.test('a homepage that uses up its request cap still leaves the product page its own', async () => {
+      const r = buildReport(await scan(at(fx, '/busyhome'), { browser, ...local, settleMs: 1500 }));
+      assert.equal(r.productPage?.checked, true, 'product page opened');
+      assert.equal(r.productPage.productData, true);
     });
     await t.test('a page that never yields its main thread can\'t hang the scan past its budget', async () => {
       const start = Date.now();

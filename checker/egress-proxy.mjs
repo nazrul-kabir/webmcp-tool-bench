@@ -31,7 +31,7 @@ export async function startEgressProxy(opts = {}) {
   // Every socket, both sides. server.close() waits for all connections to end, and a CONNECT tunnel that a store keeps busy
   // (analytics, chat, event streams) never ends by itself, so close() destroys them all.
   const sockets = new Set();
-  const track = sock => { sockets.add(sock); sock.on('close', () => sockets.delete(sock)); return sock; };
+  const track = sock => { if (!sockets.has(sock)) { sockets.add(sock); sock.once('close', () => sockets.delete(sock)); } return sock; };
 
   const server = http.createServer(async (req, res) => {           // plain http: absolute-URI requests
     let u; try { u = new URL(req.url); } catch { res.writeHead(400).end(); return; }
