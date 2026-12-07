@@ -43,7 +43,8 @@ function render(r) {
   const badge = el('div', `badge ${r.grade ? `grade-${r.grade}` : ''}`, r.grade ?? (r.state === 'blocked' ? '🚧' : r.state === 'agent-endpoint-only' ? '½' : '–'));
   const titles = el('div');
   titles.append(el('h2', '', r.headline), el('p', 'line', r.line));
-  const meta = el('p', 'meta', `${host(r.url)} · ${r.toolCount} AI tool${r.toolCount === 1 ? '' : 's'} found${r.platform ? ` · ${r.platform}` : ''} · checked in ${Math.round((r.timings?.total ?? 0) / 100) / 10}s`);
+  const pages = r.productPage?.checked && !r.productPage.isStart ? 'homepage + a product page' : 'this page';
+  const meta = el('p', 'meta', `${host(r.url)} · ${r.toolCount} AI tool${r.toolCount === 1 ? '' : 's'} found on ${pages}${r.platform ? ` · ${r.platform}` : ''} · checked in ${Math.round((r.timings?.total ?? 0) / 100) / 10}s`);
   titles.append(meta);
   head.append(badge, titles);
   box.append(head);
@@ -55,7 +56,7 @@ function render(r) {
     if (r.fixes.platform.length) {
       const p = section(box, `Comes from ${r.platform}: you can’t change these`);
       p.append(el('p', 'fine', `${r.platform} adds these tools to every store. If they matter to you, tell ${r.platform}.`));
-      list(p, r.fixes.platform.map(f => f.text));
+      list(p, r.fixes.platform.map(f => (f.severity === 'info' ? f.text : `⚠ ${f.text}`)));
     }
   }
   if (r.state === 'not-ready' || r.state === 'agent-endpoint-only') {
@@ -76,6 +77,7 @@ function render(r) {
       const tag = el('span', `tag ${tool.annotations?.readOnlyHint ? 'ro' : 'rw'}`, tool.annotations?.readOnlyHint ? 'looks only' : 'changes things');
       li.append(name, tag);
       if (tool.platform) li.append(el('span', 'tag plat', tool.platform));
+      if (tool.where === 'product') li.append(el('span', 'tag', 'product page only'));
       li.append(el('span', 'desc', firstSentence(tool.description)));
       ul.append(li);
     }
@@ -87,8 +89,7 @@ function render(r) {
   list(o, [
     r.robots?.everyoneBlocked ? '✗ Your robots.txt blocks all bots, including AI assistants.'
       : blocked.length ? `⚠ Your robots.txt blocks some AI assistants: ${blocked.join(', ')}.` : '✓ Your robots.txt doesn’t block AI assistants.',
-    r.signals?.productData ? '✓ This page describes products in a machine-readable way (schema.org).'
-      : 'ℹ This page doesn’t include machine-readable product data. Product pages usually should.',
+    productLine(r.productPage),
     ...(r.signals?.shopify ? [r.ucp?.tools?.length ? `✓ Shopify’s agent connection answers, with ${r.ucp.tools.length} tools.` : 'ℹ Shopify’s agent connection didn’t answer.'] : []),
   ]);
 
@@ -118,6 +119,14 @@ function render(r) {
   return box;
 }
 
+const path = u => { try { return new URL(u).pathname; } catch { return u; } };
+function productLine(pp) {
+  if (!pp) return 'ℹ We couldn’t find a product page to check. Paste one of your product links to check it directly.';
+  const where = pp.isStart ? 'This product page' : `Your product page (${path(pp.url)})`;
+  if (!pp.checked) return `ℹ We found a product page (${path(pp.url)}) but couldn’t open it.`;
+  return pp.productData ? `✓ ${where} describes the product in a way AI assistants can read: name, price, availability (schema.org).`
+    : `✗ ${where} doesn’t describe the product in a way AI assistants can read, so they have to guess prices and sizes from the page.`;
+}
 const section = (parent, title) => { const s = el('div', 'rsec'); s.append(el('h3', '', title)); parent.append(s); return s; };
 const list = (parent, items) => { const ul = el('ul'); for (const t of items) ul.append(el('li', '', t)); parent.append(ul); };
 async function copy(text, btn, done) {

@@ -30,5 +30,17 @@ export function pageSignals() {
     shopify: !!window.Shopify || shopifyAsset,
     hydrogen: !!document.querySelector('meta[name="generator"][content*="Hydrogen" i]') || !!window.__remixContext,
     declarativeForms: document.querySelectorAll('form[toolname]').length,
+    productLink: findProductLink(),
   };
+  // A product page on the same site to check too: the first link that looks like one (Shopify's /products/<handle>, and
+  // the common /product/, /p/ and /item/ shapes). Defined inside so page.evaluate gets it with pageSignals.
+  function findProductLink() {
+    const here = location.pathname;
+    for (const a of document.querySelectorAll('a[href]')) {
+      let u; try { u = new URL(a.getAttribute('href'), location.href); } catch { continue; }
+      if (u.origin !== location.origin || u.pathname === here) continue;
+      if (/\/(products?|p|item)\/[^/]+\/?$/i.test(u.pathname) && !/\/collections?\/[^/]+\/?$/i.test(u.pathname)) return u.origin + u.pathname;
+    }
+    return null;
+  }
 }

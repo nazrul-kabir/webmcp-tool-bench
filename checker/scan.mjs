@@ -15,7 +15,7 @@ const within = (p, ms, fallback) => { let t; return Promise.race([p, new Promise
 const TIMED_OUT = Symbol('timed out');
 const uaCache = new WeakMap();
 
-export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navTimeoutMs = 15000, settleMs = 4000, budgetMs = 45000, onPhase = () => {} } = {}) {
+export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navTimeoutMs = 15000, settleMs = 4000, budgetMs = 45000, followProduct = true, onPhase = () => {} } = {}) {
   const t0 = Date.now(), timings = {};
   const phase = name => onPhase(name, Date.now() - t0);
   const url = normalizeInput(input, guard);
@@ -55,21 +55,35 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
     const finalUrl = new URL(page.url());
     await guardUrl(finalUrl, guard); // redirects must stay on the public internet too
 
-    // Tools may register late (after hydration or on idle). Poll until the list stops changing.
-    let tools = null, last = '', stable = 0;
-    const until = Date.now() + settleMs;
-    while (Date.now() < until) {
-      tools = await within(page.evaluate(snapshotTools).catch(() => tools), 3000, tools);
-      const key = JSON.stringify(tools?.map(t => t.name) ?? null);
-      stable = key === last ? stable + 1 : 0; last = key;
-      if (stable >= 3) break;
-      await page.waitForTimeout(400);
-    }
+    const tools = await settleTools(page, settleMs);
     timings.tools = Date.now() - t0;
     phase('tools');
     const signals = await within(page.evaluate(pageSignals).catch(() => ({})), 3000, {});
     signals.httpStatus = response?.status() ?? null;
     phase('signals');
+
+    // Also check one product page, unless this already is one: that's where product data belongs, and some stores add
+    // tools there (size charts, variants). Skipped when the budget can't fit it; the report then says so.
+    let product = null;
+    const left = budgetMs - (Date.now() - t0);
+    if (followProduct && signals.productLink && !signals.productData && left > 20000) {
+      try {
+        const target = new URL(signals.productLink);
+        await guardUrl(target, guard);
+        const r = await page.goto(target.href, { waitUntil: 'domcontentloaded', timeout: Math.min(navTimeoutMs, left - 12000) });
+        await page.waitForLoadState('load', { timeout: 4000 }).catch(() => {});
+        const pUrl = new URL(page.url());
+        await guardUrl(pUrl, guard);
+        const pTools = await settleTools(page, Math.min(settleMs, 3000));
+        const pSignals = await within(page.evaluate(pageSignals).catch(() => ({})), 3000, {});
+        product = { url: pUrl.href, tools: pTools ?? [], signals: { ...pSignals, httpStatus: r?.status() ?? null } };
+      } catch (e) {
+        if (e instanceof GuardError) throw e;
+        product = { url: signals.productLink, error: 'couldn’t open', tools: [], signals: {} };
+      }
+      timings.product = Date.now() - t0;
+      phase('product');
+    }
 
     const [robots, ucp] = await Promise.all([
       readRobots(finalUrl.origin, { ...guard, fetchImpl }),
@@ -77,7 +91,7 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
     ]);
     timings.total = Date.now() - t0;
     phase('fetched');
-    return { input: String(input), url: finalUrl.href, tools: tools ?? [], webmcp: tools !== null, signals, robots, ucp,
+    return { input: String(input), url: finalUrl.href, tools: tools ?? [], webmcp: tools !== null, signals, product, robots, ucp,
       requests: { made: requests, blocked, refusedByProxy: egress.stats.refused, viaProxy: egress.stats.allowed }, timings };
   })();
   try {
@@ -90,6 +104,20 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
     await within(egress.close(), 2000);
     phase('closed');
   }
+}
+
+// Tools may register late (after hydration or on idle). Poll until the list stops changing.
+async function settleTools(page, settleMs) {
+  let tools = null, last = '', stable = 0;
+  const until = Date.now() + settleMs;
+  while (Date.now() < until) {
+    tools = await within(page.evaluate(snapshotTools).catch(() => tools), 3000, tools);
+    const key = JSON.stringify(tools?.map(t => t.name) ?? null);
+    stable = key === last ? stable + 1 : 0; last = key;
+    if (stable >= 3) break;
+    await page.waitForTimeout(400);
+  }
+  return tools;
 }
 
 export class ScanError extends Error { constructor(msg, cause) { super(msg); this.cause = cause; } }

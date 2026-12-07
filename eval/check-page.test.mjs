@@ -13,7 +13,8 @@ const shop = JSON.parse(readFileSync(new URL('./fixtures/shopify-store-scan.json
 const appTool = { name: 'add_gift_wrap', description: 'Add gift wrap. <img src=x onerror="window.pwned=1">', inputSchema: { type: 'object', properties: { quantity: { type: 'number' } } }, annotations: null };
 const REPORTS = {
   'shopify.example': buildReport({ ...shop, url: 'https://shopify.example/' }),
-  'withapp.example': buildReport({ ...shop, url: 'https://withapp.example/', tools: [...shop.tools, appTool] }),
+  'withapp.example': buildReport({ ...shop, url: 'https://withapp.example/', tools: [...shop.tools, appTool],
+    product: { url: 'https://withapp.example/products/tee', tools: [...shop.tools, { name: 'show_size_chart', description: 'Show the size chart.', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true } }], signals: { productData: true } } }),
   'partly.example': buildReport({ ...shop, url: 'https://partly.example/', tools: [] }),
   'plain.example': buildReport({ url: 'https://plain.example/', tools: [], webmcp: true, signals: { shopify: false, productData: false }, robots: { blocked: ['GPTBot', 'ClaudeBot'], everyoneBlocked: false }, ucp: null, timings: { total: 4200 } }),
   'walled.example': buildReport({ ...shop, url: 'https://walled.example/', tools: [], signals: { ...shop.signals, httpStatus: 429, title: 'Security Checkpoint' } }),
@@ -43,6 +44,9 @@ test('/check renders every state, safely, on desktop and iPhone', async t => {
         await page.goto(`${base}/site/check.html?url=shopify.example`);
         await page.locator('.reporthead h2').waitFor();
         assert.match(await page.locator('.badge').textContent(), /^A$/);
+        assert.match(await page.locator('.reporthead h2').textContent(), /Grade A, with one known gap from Shopify/);
+        assert.match(await page.locator('.report').textContent(), /⚠ Doesn’t check whether the cart changed/);
+        assert.match(await page.locator('.report').textContent(), /couldn’t find a product page/);
         assert.match(await page.locator('.report').textContent(), /Nothing for you to fix/);
         assert.match(await page.locator('.report').textContent(), /Comes from Shopify/);
         assert.equal(await page.locator('.toollist li').count(), 12);
@@ -56,6 +60,9 @@ test('/check renders every state, safely, on desktop and iPhone', async t => {
         assert.match(yours, /What to fix/); assert.doesNotMatch(yours, /Nothing for you to fix/);
         assert.equal(await page.evaluate(() => window.pwned), undefined);
         assert.equal(await page.locator('.toollist img').count(), 0);
+        assert.match(await page.locator('.toollist').textContent(), /show_size_chartlooks onlyproduct page only/);
+        assert.match(await page.locator('.report').textContent(), /Your product page \(\/products\/tee\) describes the product/);
+        assert.match(await page.locator('.meta').textContent(), /homepage \+ a product page/);
         await page.locator('.devlist summary').click();
         assert.ok(await page.locator('.devlist li').count() > 0);
         await shot('withapp');

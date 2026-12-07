@@ -63,5 +63,13 @@ The function also has a hard 50 s deadline (504 with a plain message, browser re
 Deploy note: GitHub-sourced deploys fail (`no_github_account_connected`), so production is deployed by uploading a
 `vercel.json` whose install step downloads the exact public commit from GitHub and builds it.
 
+## After launch review (Dec 7)
+- **Softer Shopify grade:** an A or B that carries a non-info problem from the platform now reads "Grade A, with one known
+  gap from Shopify", and the line no longer says "shop here safely". Shopify's `update_cart` has no version check, which is
+  the exact failure the homepage demonstrates, so the plain "A" undersold it.
+- **Product page:** after the homepage the checker follows the first same-site product link (`/products/<handle>`,
+  `/product/`, `/p/`, `/item/`) when the 45 s budget has at least 20 s left. Its tools are merged (each tool says where it was
+  offered), and product data is judged on the product page instead of the homepage, which never has it on most stores.
+
 ## Still to do
 - Reconnect GitHub in Vercel so pushes deploy again.

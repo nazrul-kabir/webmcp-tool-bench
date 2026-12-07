@@ -6,10 +6,17 @@ import { platformOf, isPlatformTool } from './platforms.js';
 
 export function buildReport(scan) {
   const platform = platformOf(scan);
-  const tools = scan.tools.map(t => ({ ...t, platform: platform && isPlatformTool(platform, t.name) ? platform : null }));
+  // Tools from the homepage and the product page we followed, once each; `where` says which page offered them.
+  const product = scan.product ?? null;
+  const onHome = new Set(scan.tools.map(t => t.name)), onProduct = new Set((product?.tools ?? []).map(t => t.name));
+  const merged = [...scan.tools, ...(product?.tools ?? []).filter(t => !onHome.has(t.name))];
+  const where = n => (onHome.has(n) && onProduct.has(n) ? 'both' : onHome.has(n) ? 'home' : 'product');
+  const tools = merged.map(t => ({ ...t, where: where(t.name), platform: platform && isPlatformTool(platform, t.name) ? platform : null }));
+  const productPage = product ? { url: product.url, checked: !product.error, productData: !!product.signals?.productData, toolCount: product.tools.length }
+    : scan.signals?.productData ? { url: scan.url, checked: true, productData: true, toolCount: scan.tools.length, isStart: true } : null;
   const base = {
-    url: scan.url, platform, toolCount: tools.length,
-    tools: tools.map(({ name, description, annotations, declarative, platform: p }) => ({ name, description: description.slice(0, 300), annotations, declarative, platform: p })),
+    url: scan.url, platform, toolCount: tools.length, productPage,
+    tools: tools.map(({ name, description, annotations, declarative, platform: p, where: w }) => ({ name, description: description.slice(0, 300), annotations, declarative, platform: p, where: w })),
     signals: scan.signals, robots: scan.robots,
     ucp: scan.ucp && { status: scan.ucp.status, error: scan.ucp.error ?? null, tools: scan.ucp.tools?.map(t => t.name) ?? null },
     timings: scan.timings,
@@ -22,7 +29,7 @@ export function buildReport(scan) {
       headline: viaUcp ? 'Partly ready for AI shoppers' : 'Not ready for AI shoppers yet', line: notReadyLine(scan, viaUcp) };
   }
 
-  const lint = lintTools(tools.map(({ platform: _, ...t }) => t));
+  const lint = lintTools(tools.map(({ platform: _, where: __, ...t }) => t));
   const grade = gradeOf(lint.score);
   const owner = t => (t === '(page)' ? null : tools.find(x => x.name === t)?.platform ?? null);
   const fixes = { yours: [], platform: [] };
@@ -33,9 +40,18 @@ export function buildReport(scan) {
     seen.add(key);
     (p ? fixes.platform : fixes.yours).push({ rule: f.rule, text: PLAIN[f.rule], severity: f.severity });
   }
+  const rank = { error: 0, warn: 1, info: 2 };
+  fixes.platform.sort((a, b) => rank[a.severity] - rank[b.severity]);
   const platformOnly = !!platform && tools.every(t => t.platform);
-  const line = platformOnly ? `Your store uses ${platform}’s standard AI tools, the same on every ${platform} store. ${GRADE_LINE[grade]}` : GRADE_LINE[grade];
-  return { ...base, state: 'graded', ready: true, platformOnly, grade, score: lint.score, headline: `Grade ${grade}`, line, fixes,
+  // A good grade shouldn't hide a real problem just because the platform owns it: say "with a known gap".
+  const gaps = fixes.platform.filter(f => f.severity !== 'info').length;
+  const gapText = gaps === 1 ? 'one known gap' : `${gaps} known gaps`;
+  const softened = gaps > 0 && (grade === 'A' || grade === 'B');
+  const headline = softened ? `Grade ${grade}, with ${gapText} from ${platform}` : `Grade ${grade}`;
+  const line = platformOnly
+    ? `Your store uses ${platform}’s standard AI tools, the same on every ${platform} store. ${softened ? `AI assistants can shop here, with ${gapText} that only ${platform} can fix (below).` : GRADE_LINE[grade]}`
+    : softened ? `${GRADE_LINE[grade === 'A' ? 'B' : grade]} ${gaps === 1 ? 'One gap comes' : 'Some gaps come'} from ${platform}’s own tools (below).` : GRADE_LINE[grade];
+  return { ...base, state: 'graded', ready: true, platformOnly, grade, score: lint.score, headline, line, fixes,
     findings: lint.findings.map(f => ({ ...f, platform: owner(f.tool) })), counts: lint.counts };
 }
 

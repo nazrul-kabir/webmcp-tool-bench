@@ -44,8 +44,12 @@ test('robots.txt parsing finds blocked AI agents', () => {
 
 // ---------- scan → report on local pages ----------
 const FIXTURES = {
-  '/shopify': `<!doctype html><title>Fake Shopify store</title><script>window.Shopify = { shop: 'fake.myshopify.com' };</script>
+  '/products/tee': `<!doctype html><title>Tee</title><script>window.Shopify = { shop: 'fake.myshopify.com' };</script>
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Tee"}</script>
+    <script>document.modelContext.registerTool({ name: 'get_cart', description: 'Read the cart.', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true }, execute: () => ({ content: [] }) });
+      document.modelContext.registerTool({ name: 'show_size_chart', description: 'Show the size chart for this product.', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true }, execute: () => { throw new Error('never'); } });</script>`,
+  '/shopify': `<!doctype html><title>Fake Shopify store</title><script>window.Shopify = { shop: 'fake.myshopify.com' };</script>
+    <a href="/collections/all">All</a> <a href="/products/tee?variant=1">Tee</a>
     <script>setTimeout(() => {
       document.modelContext.registerTool({ name: 'get_cart', description: 'Read the cart.', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true }, execute: () => ({ content: [] }) });
       document.modelContext.registerTool({ name: 'update_cart', description: 'Set the cart to exactly these lines.', inputSchema: { type: 'object', properties: { id: { type: 'string' }, cart: { type: 'object' } }, required: ['cart'] }, annotations: { readOnlyHint: false }, execute: () => { throw new Error('the checker must never call tools'); } });
@@ -102,13 +106,17 @@ test('scan + report: demo shop, homepage, developer page, fake Shopify, redirect
     await t.test('fake Shopify page: late tools found, Shopify tools tagged, robots read, no tool executed', async () => {
       const s = await scan(at(fx, '/shopify'), { browser, ...local });
       const r = buildReport(s);
-      assert.equal(r.platform, 'Shopify'); assert.equal(r.toolCount, 3);
+      assert.equal(r.platform, 'Shopify'); assert.equal(r.toolCount, 4, 'three homepage tools + one only on the product page');
+      assert.equal(r.tools.find(x => x.name === 'show_size_chart').where, 'product');
+      assert.equal(r.tools.find(x => x.name === 'get_cart').where, 'both');
+      assert.equal(s.signals.productData, false, 'the homepage itself has no product data');
+      assert.deepEqual({ path: new URL(r.productPage.url).pathname, checked: r.productPage.checked, productData: r.productPage.productData },
+        { path: '/products/tee', checked: true, productData: true });
       assert.equal(r.tools.find(x => x.name === 'update_cart').platform, 'Shopify');
       assert.equal(r.tools.find(x => x.name === 'update_gift_note').platform, null);
       assert.ok(r.fixes.platform.some(f => f.rule === 'no-concurrency-guard'), 'Shopify update_cart problem attributed to Shopify');
       assert.ok(r.fixes.yours.some(f => f.rule === 'no-concurrency-guard'), 'update_gift_note problem is the owner\'s');
       assert.equal(r.platformOnly, false);
-      assert.equal(s.signals.productData, true);
       assert.deepEqual(s.robots.blocked, ['GPTBot']);
       assert.ok(s.ucp, 'Shopify endpoint attempted');
       assert.ok(s.requests.viaProxy > 0, 'browser traffic (even loopback) goes through the vetting proxy');
