@@ -19,7 +19,7 @@ Goal: before building the `/check` page, confirm that a serverless headless Chro
 | gymshark.com | Shopify, custom storefront | 0 | 404 | Not ready | 9.8 s |
 | nike.com | not Shopify | 0 | – | Not ready | 6.6 s |
 | bombas.com | bot wall ("Vercel Security Checkpoint", HTTP 429) | – | – | **Blocked** (new state) | 1.7 s |
-| brooklinen.com | – | – | – | unknown: our fetch tool gave up at 60 s | – |
+| brooklinen.com | Shopify, Liquid theme | 12 | 16 | A (94); first hit Vercel's 60 s limit, fixed (see below) | 15.0 s |
 
 **Shopify's 12 storefront tools:**
 - `ask_business`, `browse_store`, `cancel_cart`, `create_cart`, `get_cart`, `get_product`, `get_ucp_profile`, `manage_orders`, `proceed_to_checkout`, `search_catalog`, `show_variant`, `update_cart`.
@@ -52,5 +52,16 @@ Goal: before building the `/check` page, confirm that a serverless headless Chro
   timeout, so a page whose main thread never yields hangs them (reproduced locally: the old scan still hung at 30 s on a
   `for(;;){}` page). Each now has its own timeout, and the whole scan has a 45 s budget that returns a plain "kept us waiting" message.
 
+## Production (Dec 7)
+Live at webmcp-tool-bench.vercel.app/check. Checked there: allbirds.com A (94, 11.5 s), rothys.com A (94, 10.4 s),
+brooklinen.com A (94, 15.0 s), nike.com not ready (8.7 s), `localhost` refused with a plain message. A repeat request is
+served from Vercel's cache (`x-vercel-cache: HIT`). The per-visitor limit is unit-checked, not load-tested live.
+
+The function also has a hard 50 s deadline (504 with a plain message, browser reset) and logs each scan phase
+(`check <host> <phase> <ms>`).
+
+Deploy note: GitHub-sourced deploys fail (`no_github_account_connected`), so production is deployed by uploading a
+`vercel.json` whose install step downloads the exact public commit from GitHub and builds it.
+
 ## Still to do
-- Re-check a few more stores on production.
+- Reconnect GitHub in Vercel so pushes deploy again.
