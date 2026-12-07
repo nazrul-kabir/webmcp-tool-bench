@@ -51,6 +51,7 @@ const FIXTURES = {
       document.modelContext.registerTool({ name: 'update_gift_note', description: 'Set the gift note.', inputSchema: { type: 'object', properties: { productId: { type: 'string' } }, required: ['productId'] }, annotations: { readOnlyHint: false }, execute: () => { throw new Error('never'); } });
     }, 600);</script>`,
   '/robots.txt': 'User-agent: GPTBot\nDisallow: /\n',
+  '/busy': `<!doctype html><title>Never yields</title><script>addEventListener('load', () => setTimeout(() => { for (;;) {} }, 50));</script>`,
   '/redirect-home': null,
 };
 const hits = {};
@@ -100,6 +101,12 @@ test('scan + report: demo shop, homepage, developer page, fake Shopify, redirect
       assert.deepEqual(s.robots.blocked, ['GPTBot']);
       assert.ok(s.ucp, 'Shopify endpoint attempted');
       assert.ok(s.requests.viaProxy > 0, 'browser traffic (even loopback) goes through the vetting proxy');
+    });
+    await t.test('a page that never yields its main thread can\'t hang the scan past its budget', async () => {
+      const start = Date.now();
+      const r = await scan(at(fx, '/busy'), { browser, ...local, budgetMs: 12000 }).then(s => buildReport(s), e => e);
+      assert.ok(Date.now() - start < 16000, `took ${Date.now() - start} ms`);
+      assert.ok(r instanceof Error ? /waiting too long/.test(r.message) : r.ready === false, String(r.message ?? r.state));
     });
     await t.test('a "public" address that redirects to this machine is refused', async () => {
       // store.test looks public; it redirects to internal.test, which resolves to a private address. Both are really the

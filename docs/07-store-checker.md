@@ -48,5 +48,9 @@ Goal: before building the `/check` page, confirm that a serverless headless Chro
   `@huggingface/transformers`, and its `onnxruntime-node` install script failed (GPU binary 404). It was removed from
   `package.json`; `npm run vendor` already tells you to install it explicitly.
 
+- **Hang fix:** brooklinen.com ran the function into Vercel's 60 s limit. `page.evaluate` and `context.close` have no
+  timeout, so a page whose main thread never yields hangs them (reproduced locally: the old scan still hung at 30 s on a
+  `for(;;){}` page). Each now has its own timeout, and the whole scan has a 45 s budget that returns a plain "kept us waiting" message.
+
 ## Still to do
-- Re-check brooklinen.com and a few more stores on production.
+- Re-check a few more stores on production.

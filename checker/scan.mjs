@@ -10,14 +10,19 @@ export const CHECKER_UA_SUFFIX = 'WebMCPToolBench-Checker/1.0 (+https://webmcp-t
 const MAX_REQUESTS = 400; // counts only requests we let through (images, fonts and media are skipped first)
 const SKIP_TYPES = new Set(['media', 'font', 'image']);
 
-export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navTimeoutMs = 15000, settleMs = 4000 } = {}) {
+// page.evaluate and context.close have no timeout of their own: a page whose main thread never yields would hang them.
+const within = (p, ms, fallback) => { let t; return Promise.race([p, new Promise(r => { t = setTimeout(() => r(fallback), ms); })]).finally(() => clearTimeout(t)); };
+const TIMED_OUT = Symbol('timed out');
+const uaCache = new WeakMap();
+
+export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navTimeoutMs = 15000, settleMs = 4000, budgetMs = 45000 } = {}) {
   const t0 = Date.now(), timings = {};
   const url = normalizeInput(input, guard);
   await guardUrl(url, guard);
   timings.guard = Date.now() - t0;
 
-  const baseUA = (await browser.newContext().then(async c => { const p = await c.newPage(); const ua = await p.evaluate(() => navigator.userAgent); await c.close(); return ua; }))
-    .replace('HeadlessChrome', 'Chrome');
+  if (!uaCache.has(browser)) uaCache.set(browser, await browser.newContext().then(async c => { const p = await c.newPage(); const ua = await p.evaluate(() => navigator.userAgent); await c.close(); return ua; }));
+  const baseUA = uaCache.get(browser).replace('HeadlessChrome', 'Chrome');
   const egress = await startEgressProxy(guard);
   const context = await browser.newContext({ userAgent: `${baseUA} ${CHECKER_UA_SUFFIX}`, acceptDownloads: false, serviceWorkers: 'block',
     viewport: { width: 1280, height: 800 }, locale: 'en-US', proxy: { server: egress.server, bypass: '<-loopback>' } });
@@ -30,7 +35,8 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
     return route.continue();
   });
 
-  try {
+  let budgetTimer;
+  const work = (async () => {
     const page = await context.newPage();
     let response;
     try {
@@ -47,14 +53,14 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
     let tools = null, last = '', stable = 0;
     const until = Date.now() + settleMs;
     while (Date.now() < until) {
-      tools = await page.evaluate(snapshotTools).catch(() => tools);
+      tools = await within(page.evaluate(snapshotTools).catch(() => tools), 3000, tools);
       const key = JSON.stringify(tools?.map(t => t.name) ?? null);
       stable = key === last ? stable + 1 : 0; last = key;
       if (stable >= 3) break;
       await page.waitForTimeout(400);
     }
     timings.tools = Date.now() - t0;
-    const signals = await page.evaluate(pageSignals).catch(() => ({}));
+    const signals = await within(page.evaluate(pageSignals).catch(() => ({})), 3000, {});
     signals.httpStatus = response?.status() ?? null;
 
     const [robots, ucp] = await Promise.all([
@@ -64,8 +70,14 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
     timings.total = Date.now() - t0;
     return { input: String(input), url: finalUrl.href, tools: tools ?? [], webmcp: tools !== null, signals, robots, ucp,
       requests: { made: requests, blocked, refusedByProxy: egress.stats.refused, viaProxy: egress.stats.allowed }, timings };
+  })();
+  try {
+    const result = await Promise.race([work, new Promise(r => { budgetTimer = setTimeout(() => r(TIMED_OUT), budgetMs - (Date.now() - t0)); })]);
+    if (result === TIMED_OUT) { work.catch(() => {}); throw new ScanError('The store’s page kept us waiting too long, so we stopped. Try again, or try a different page of the store.'); }
+    return result;
   } finally {
-    await context.close().catch(() => {});
+    clearTimeout(budgetTimer);
+    await within(context.close().catch(() => {}), 5000);
     await egress.close();
   }
 }
