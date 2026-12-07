@@ -7,6 +7,8 @@ import { chromium as playwright } from 'playwright-core';
 import { scan, ScanError, GuardError } from '../checker/scan.mjs';
 import { buildReport } from '../checker/report.mjs';
 
+const DEADLINE_MS = 50_000;
+class DeadlineError extends Error {}
 let browserPromise;
 async function getBrowser() {
   if (browserPromise) {
@@ -45,13 +47,27 @@ export async function GET(request) {
   if (wait) return new Response(JSON.stringify({ error: `You’ve run a lot of checks in a short time. Please wait about ${Math.max(1, Math.round(wait / 60))} minute${wait > 90 ? 's' : ''} and try again. Links you’ve already checked still open instantly.` }), {
     status: 429, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'retry-after': String(wait) } });
   try {
-    const result = await scan(input, { browser: await getBrowser() });
+    // Phases go to the function log (host only, no query), so a slow store shows where it stalled.
+    const host = (() => { try { return new URL(/^https?:/i.test(input) ? input : `https://${input}`).host; } catch { return '?'; } })();
+    const onPhase = (name, ms) => console.log(`check ${host} ${name} ${ms}ms`);
+    // A hard deadline under Vercel's 60 s limit, whatever stalls (browser launch included): always answer in plain words.
+    let deadline;
+    const result = await Promise.race([
+      getBrowser().then(browser => { onPhase('browser', 0); return scan(input, { browser, onPhase }); }),
+      new Promise((_, reject) => { deadline = setTimeout(() => reject(new DeadlineError()), DEADLINE_MS); }),
+    ]).finally(() => clearTimeout(deadline));
     // raw=1 adds the full tool definitions (public data from the page), for calibrating the linter against real stores.
     const body = params.get('raw') === '1' ? { ...buildReport(result), raw: { tools: result.tools, ucp: result.ucp, requests: result.requests } } : buildReport(result);
     return json(body, 200, 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
   } catch (e) {
     if (e instanceof GuardError) return json({ error: e.message }, 400, 'public, s-maxage=300');
     if (e instanceof ScanError) return json({ error: e.message }, 502, 'public, s-maxage=120');
+    if (e instanceof DeadlineError) {
+      console.error('check deadline', input);
+      const stale = browserPromise; browserPromise = null; // whatever is stuck stays with the old browser
+      stale?.then(b => b.close()).catch(() => {});
+      return json({ error: 'That store’s page kept us waiting too long, so we stopped. Try again, or try a different page of the store.' }, 504, 'public, s-maxage=120');
+    }
     console.error('check failed', e);
     browserPromise = null; // a crashed browser shouldn't poison the next request
     return json({ error: 'Something went wrong while checking that store. Try again in a minute.' }, 500, 'no-store');

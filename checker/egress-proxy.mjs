@@ -28,6 +28,10 @@ export async function startEgressProxy(opts = {}) {
     return { address, port };
   };
   const refuse = host => { stats.refused++; stats.refusedHosts.add(host); };
+  // Every socket, both sides. server.close() waits for all connections to end, and a CONNECT tunnel that a store keeps busy
+  // (analytics, chat, event streams) never ends by itself, so close() destroys them all.
+  const sockets = new Set();
+  const track = sock => { sockets.add(sock); sock.on('close', () => sockets.delete(sock)); return sock; };
 
   const server = http.createServer(async (req, res) => {           // plain http: absolute-URI requests
     let u; try { u = new URL(req.url); } catch { res.writeHead(400).end(); return; }
@@ -36,7 +40,7 @@ export async function startEgressProxy(opts = {}) {
     stats.allowed++;
     const up = http.request({ host: target.address, port: target.port, method: req.method, path: u.pathname + u.search,
       headers: { ...req.headers, host: u.host }, timeout: 15000 }, r => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
-    up.on('error', () => res.destroy()).on('timeout', () => up.destroy());
+    up.on('socket', track).on('error', () => res.destroy()).on('timeout', () => up.destroy());
     req.pipe(up);
   });
   server.on('connect', async (req, client, head) => {             // https: CONNECT host:port
@@ -44,15 +48,16 @@ export async function startEgressProxy(opts = {}) {
     const target = await vet(host, Number(portStr || 443));
     if (!target) { refuse(host); client.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
     stats.allowed++;
-    const up = net.connect(target.port, target.address, () => {
+    const up = track(net.connect(target.port, target.address, () => {
       client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
       if (head?.length) up.write(head);
       up.pipe(client); client.pipe(up);
-    });
+    }));
     up.setTimeout(20000, () => up.destroy());
     up.on('error', () => client.destroy()); client.on('error', () => up.destroy());
   });
+  server.on('connection', track);
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   return { server: `http://127.0.0.1:${server.address().port}`, stats,
-    close: () => new Promise(r => { server.closeAllConnections?.(); server.close(() => r()); }) };
+    close: () => new Promise(r => { server.close(() => r()); for (const sock of sockets) sock.destroy(); }) };
 }

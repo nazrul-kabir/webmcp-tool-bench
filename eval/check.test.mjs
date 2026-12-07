@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { normalizeInput, guardUrl, isPrivateIP, GuardError } from '../checker/guard.mjs';
 import { scan, parseRobots, WEBMCP_FLAGS } from '../checker/scan.mjs';
@@ -51,6 +52,7 @@ const FIXTURES = {
       document.modelContext.registerTool({ name: 'update_gift_note', description: 'Set the gift note.', inputSchema: { type: 'object', properties: { productId: { type: 'string' } }, required: ['productId'] }, annotations: { readOnlyHint: false }, execute: () => { throw new Error('never'); } });
     }, 600);</script>`,
   '/robots.txt': 'User-agent: GPTBot\nDisallow: /\n',
+  '/stream': `<!doctype html><title>Keeps a stream open</title><script>const ws = new WebSocket('ws://' + location.host + '/ws'); ws.onmessage = () => {};</script>`,
   '/busy': `<!doctype html><title>Never yields</title><script>addEventListener('load', () => setTimeout(() => { for (;;) {} }, 50));</script>`,
   '/redirect-home': null,
 };
@@ -59,9 +61,18 @@ function fixtureServer() {
   const s = http.createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname;
     hits[path] = (hits[path] ?? 0) + 1;
+    if (path === '/sse') { res.writeHead(200, { 'content-type': 'text/event-stream' }); const t = setInterval(() => res.write('data: x\n\n'), 200); res.on('close', () => clearInterval(t)); return; }
     if (path === '/redirect-home') { res.writeHead(302, { location: 'http://internal.test/shopify' }).end(); return; }
     if (!(path in FIXTURES)) { res.writeHead(404).end(); return; }
     res.writeHead(200, { 'content-type': path.endsWith('.txt') ? 'text/plain' : 'text/html' }).end(FIXTURES[path]);
+  });
+  // An endless WebSocket (Chromium tunnels it through the checker's proxy with CONNECT), like a store's chat or analytics.
+  s.on('upgrade', (req, sock) => {
+    hits['/ws'] = (hits['/ws'] ?? 0) + 1;
+    const accept = createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+    sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    const t = setInterval(() => sock.write(Buffer.from([0x81, 1, 0x78])), 200);
+    sock.on('close', () => clearInterval(t)).on('error', () => clearInterval(t));
   });
   return new Promise(r => s.listen(0, '127.0.0.1', () => r(s)));
 }
@@ -108,6 +119,13 @@ test('scan + report: demo shop, homepage, developer page, fake Shopify, redirect
       assert.ok(Date.now() - start < 16000, `took ${Date.now() - start} ms`);
       assert.ok(r instanceof Error ? /waiting too long/.test(r.message) : r.ready === false, String(r.message ?? r.state));
     });
+    await t.test('a page that keeps a connection streaming doesn\'t keep the scan open', async () => {
+      const start = Date.now();
+      const r = buildReport(await scan(at(fx, '/stream'), { browser, ...local }));
+      assert.equal(r.ready, false);
+      assert.ok(hits['/ws'] >= 1, 'the WebSocket was opened through the proxy');
+      assert.ok(Date.now() - start < 12000, `took ${Date.now() - start} ms`);
+    });
     await t.test('a "public" address that redirects to this machine is refused', async () => {
       // store.test looks public; it redirects to internal.test, which resolves to a private address. Both are really the
       // fixture server (connectTo), so we can count whether the private target was ever reached.
@@ -119,5 +137,5 @@ test('scan + report: demo shop, homepage, developer page, fake Shopify, redirect
       assert.equal(hits['/redirect-home'] >= 1, true, 'the public page was loaded');
       assert.equal(hits['/shopify'] ?? 0, before, 'the private target was never requested');
     });
-  } finally { await browser.close(); shop.close(); site.close(); fx.close(); }
+  } finally { await browser.close(); shop.close(); site.close(); fx.closeAllConnections(); fx.close(); }
 });

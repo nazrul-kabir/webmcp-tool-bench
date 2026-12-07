@@ -15,14 +15,18 @@ const within = (p, ms, fallback) => { let t; return Promise.race([p, new Promise
 const TIMED_OUT = Symbol('timed out');
 const uaCache = new WeakMap();
 
-export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navTimeoutMs = 15000, settleMs = 4000, budgetMs = 45000 } = {}) {
+export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navTimeoutMs = 15000, settleMs = 4000, budgetMs = 45000, onPhase = () => {} } = {}) {
   const t0 = Date.now(), timings = {};
+  const phase = name => onPhase(name, Date.now() - t0);
   const url = normalizeInput(input, guard);
   await guardUrl(url, guard);
   timings.guard = Date.now() - t0;
+  phase('guarded');
 
-  if (!uaCache.has(browser)) uaCache.set(browser, await browser.newContext().then(async c => { const p = await c.newPage(); const ua = await p.evaluate(() => navigator.userAgent); await c.close(); return ua; }));
+  if (!uaCache.has(browser)) uaCache.set(browser, await within(browser.newContext().then(async c => { const p = await c.newPage(); const ua = await p.evaluate(() => navigator.userAgent); await c.close(); return ua; }), 10000, null)
+    ?? (() => { throw new ScanError('Our browser didn’t start in time. Try again in a minute.'); })());
   const baseUA = uaCache.get(browser).replace('HeadlessChrome', 'Chrome');
+  phase('ua');
   const egress = await startEgressProxy(guard);
   const context = await browser.newContext({ userAgent: `${baseUA} ${CHECKER_UA_SUFFIX}`, acceptDownloads: false, serviceWorkers: 'block',
     viewport: { width: 1280, height: 800 }, locale: 'en-US', proxy: { server: egress.server, bypass: '<-loopback>' } });
@@ -38,6 +42,7 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
   let budgetTimer;
   const work = (async () => {
     const page = await context.newPage();
+    phase('page');
     let response;
     try {
       response = await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: navTimeoutMs });
@@ -46,6 +51,7 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
     }
     await page.waitForLoadState('load', { timeout: 5000 }).catch(() => {});
     timings.load = Date.now() - t0;
+    phase('loaded');
     const finalUrl = new URL(page.url());
     await guardUrl(finalUrl, guard); // redirects must stay on the public internet too
 
@@ -60,14 +66,17 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
       await page.waitForTimeout(400);
     }
     timings.tools = Date.now() - t0;
+    phase('tools');
     const signals = await within(page.evaluate(pageSignals).catch(() => ({})), 3000, {});
     signals.httpStatus = response?.status() ?? null;
+    phase('signals');
 
     const [robots, ucp] = await Promise.all([
       readRobots(finalUrl.origin, { ...guard, fetchImpl }),
       signals.shopify ? readUcp(finalUrl.origin, { ...guard, fetchImpl }) : null,
     ]);
     timings.total = Date.now() - t0;
+    phase('fetched');
     return { input: String(input), url: finalUrl.href, tools: tools ?? [], webmcp: tools !== null, signals, robots, ucp,
       requests: { made: requests, blocked, refusedByProxy: egress.stats.refused, viaProxy: egress.stats.allowed }, timings };
   })();
@@ -78,7 +87,8 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
   } finally {
     clearTimeout(budgetTimer);
     await within(context.close().catch(() => {}), 5000);
-    await egress.close();
+    await within(egress.close(), 2000);
+    phase('closed');
   }
 }
 
