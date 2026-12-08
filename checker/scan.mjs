@@ -63,6 +63,7 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
     const startProduct = link => {
       const left = budgetMs - (Date.now() - t0);
       if (!followProduct || !link || left < 20000) return null;
+      phase('product-start');
       const task = checkProduct(context, link, { guard, navTimeoutMs: Math.min(navTimeoutMs, left - 12000), settleMs: Math.min(settleMs, 3000) })
         .catch(e => { onPhase(`product-failed: ${String(e.message).split('\n')[0].slice(0, 160)}`, Date.now() - t0); return { url: link, error: 'couldn’t open', tools: [], signals: {} }; })
         .then(p => { timings.product = Date.now() - t0; phase('product'); return p; });
@@ -74,6 +75,10 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
     await page.waitForLoadState('load', { timeout: 5000 }).catch(() => {});
     timings.load = Date.now() - t0;
     phase('loaded');
+    if (!productTask && !early.productData) { // links often render with scripts: look again once the page has loaded
+      const loaded = await within(page.evaluate(pageSignals).catch(() => ({})), 3000, {});
+      if (!loaded.productData) productTask = startProduct(loaded.productLink);
+    }
     const tools = await settleTools(page, settleMs);
     timings.tools = Date.now() - t0;
     phase('tools');
