@@ -76,6 +76,11 @@ Deploy note: GitHub-sourced deploys fail (`no_github_account_connected`), so pro
   First try on Rothy's failed: its homepage used the whole 400-request cap, so the product page's own request was
   blocked. The cap is now per page (test added).
 
+- **Speed (Dec 8):** the product tab starts as soon as a product link exists: in the first HTML (Rothy's) or, for
+  stores that render links with scripts (Brooklinen), only after the homepage settles. Two Shopify tabs are CPU-bound
+  on a 2 GB function (about one vCPU), so the function now has 3009 MB. Results: rothys.com 17.5 s (was 19.4),
+  brooklinen.com 24.2 s (was 29–30). Brooklinen now samples a sheet set, not a gift card.
+
 ## Still to do
 - (done Dec 8: gift cards skipped, main-content links preferred, product page runs in a second tab in parallel)
 - Reconnect GitHub in Vercel so pushes deploy again.
