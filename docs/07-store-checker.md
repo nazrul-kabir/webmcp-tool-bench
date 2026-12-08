@@ -71,5 +71,11 @@ Deploy note: GitHub-sourced deploys fail (`no_github_account_connected`), so pro
   `/product/`, `/p/`, `/item/`) when the 45 s budget has at least 20 s left. Its tools are merged (each tool says where it was
   offered), and product data is judged on the product page instead of the homepage, which never has it on most stores.
 
+- **Live (Dec 8):** rothys.com A with one known gap, product page `/products/womens-teddy-slipper-oat-milk` has product
+  data, 19.4 s. brooklinen.com same grade, 27.2 s. Its first product link was a gift card, which is a poor sample.
+  First try on Rothy's failed: its homepage used the whole 400-request cap, so the product page's own request was
+  blocked. The cap is now per page (test added).
+
 ## Still to do
+- Pick a better product link (skip gift cards; prefer links in the main content) and keep the whole check under ~20 s.
 - Reconnect GitHub in Vercel so pushes deploy again.
