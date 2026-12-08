@@ -31,10 +31,13 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
   const context = await browser.newContext({ userAgent: `${baseUA} ${CHECKER_UA_SUFFIX}`, acceptDownloads: false, serviceWorkers: 'block',
     viewport: { width: 1280, height: 800 }, locale: 'en-US', proxy: { server: egress.server, bypass: '<-loopback>' } });
   const gate = hostGate(guard);
-  let requests = 0, blocked = 0, pageRequests = 0; // the cap is per page: the product page gets its own 400
+  let requests = 0, blocked = 0;
+  const perPage = new WeakMap(); // the cap is per page (tab): the product page gets its own 400
   await context.route('**/*', async route => {
     const req = route.request();
-    if (SKIP_TYPES.has(req.resourceType()) || ++pageRequests > MAX_REQUESTS) { blocked++; return route.abort('blockedbyclient'); }
+    let key = context; try { key = req.frame().page(); } catch { /* no frame (e.g. a worker): count against the context */ }
+    const n = (perPage.get(key) ?? 0) + 1; perPage.set(key, n);
+    if (SKIP_TYPES.has(req.resourceType()) || n > MAX_REQUESTS) { blocked++; return route.abort('blockedbyclient'); }
     requests++;
     if (!(await gate(req.url()))) { blocked++; return route.abort('blockedbyclient'); }
     return route.continue();
@@ -50,47 +53,40 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
     } catch (e) {
       throw new ScanError(/timeout/i.test(e.message) ? 'The store took too long to load.' : 'We couldn’t open that page.', e);
     }
-    await page.waitForLoadState('load', { timeout: 5000 }).catch(() => {});
-    timings.load = Date.now() - t0;
-    phase('loaded');
     const finalUrl = new URL(page.url());
     await guardUrl(finalUrl, guard); // redirects must stay on the public internet too
 
+    // Work that only needs the address or the first HTML starts now, in parallel with the homepage settling:
+    // robots.txt, and one product page in a second tab (where product data belongs, and where some stores add tools).
+    const robotsTask = readRobots(finalUrl.origin, { ...guard, fetchImpl });
+    let productTask = null;
+    const startProduct = link => {
+      const left = budgetMs - (Date.now() - t0);
+      if (!followProduct || !link || left < 20000) return null;
+      const task = checkProduct(context, link, { guard, navTimeoutMs: Math.min(navTimeoutMs, left - 12000), settleMs: Math.min(settleMs, 3000) })
+        .catch(e => { onPhase(`product-failed: ${String(e.message).split('\n')[0].slice(0, 160)}`, Date.now() - t0); return { url: link, error: 'couldn’t open', tools: [], signals: {} }; })
+        .then(p => { timings.product = Date.now() - t0; phase('product'); return p; });
+      return task;
+    };
+    const early = await within(page.evaluate(pageSignals).catch(() => ({})), 3000, {});
+    if (!early.productData) productTask = startProduct(early.productLink);
+
+    await page.waitForLoadState('load', { timeout: 5000 }).catch(() => {});
+    timings.load = Date.now() - t0;
+    phase('loaded');
     const tools = await settleTools(page, settleMs);
     timings.tools = Date.now() - t0;
     phase('tools');
     const signals = await within(page.evaluate(pageSignals).catch(() => ({})), 3000, {});
     signals.httpStatus = response?.status() ?? null;
     phase('signals');
+    // Pages that render their links late (single-page apps): the link only shows up now.
+    if (!productTask && !signals.productData) productTask = startProduct(signals.productLink);
 
-    // Also check one product page, unless this already is one: that's where product data belongs, and some stores add
-    // tools there (size charts, variants). Skipped when the budget can't fit it; the report then says so.
-    let product = null;
-    const left = budgetMs - (Date.now() - t0);
-    if (followProduct && signals.productLink && !signals.productData && left > 20000) {
-      try {
-        const target = new URL(signals.productLink);
-        await guardUrl(target, guard);
-        pageRequests = 0;
-        const r = await page.goto(target.href, { waitUntil: 'domcontentloaded', timeout: Math.min(navTimeoutMs, left - 12000) });
-        await page.waitForLoadState('load', { timeout: 4000 }).catch(() => {});
-        const pUrl = new URL(page.url());
-        await guardUrl(pUrl, guard);
-        const pTools = await settleTools(page, Math.min(settleMs, 3000));
-        const pSignals = await within(page.evaluate(pageSignals).catch(() => ({})), 3000, {});
-        product = { url: pUrl.href, tools: pTools ?? [], signals: { ...pSignals, httpStatus: r?.status() ?? null } };
-      } catch (e) {
-        if (e instanceof GuardError) throw e;
-        onPhase(`product-failed: ${String(e.message).split('\n')[0].slice(0, 160)}`, Date.now() - t0);
-        product = { url: signals.productLink, error: 'couldn’t open', tools: [], signals: {} };
-      }
-      timings.product = Date.now() - t0;
-      phase('product');
-    }
-
-    const [robots, ucp] = await Promise.all([
-      readRobots(finalUrl.origin, { ...guard, fetchImpl }),
+    const [robots, ucp, product] = await Promise.all([
+      robotsTask,
       signals.shopify ? readUcp(finalUrl.origin, { ...guard, fetchImpl }) : null,
+      productTask,
     ]);
     timings.total = Date.now() - t0;
     phase('fetched');
@@ -107,6 +103,21 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
     await within(egress.close(), 2000);
     phase('closed');
   }
+}
+
+// One product page in its own tab. Guarded like the homepage: the link and wherever it redirects must be public.
+async function checkProduct(context, link, { guard, navTimeoutMs, settleMs }) {
+  const target = new URL(link);
+  await guardUrl(target, guard);
+  const p = await context.newPage();
+  try {
+    const r = await p.goto(target.href, { waitUntil: 'domcontentloaded', timeout: navTimeoutMs });
+    await guardUrl(new URL(p.url()), guard);
+    await p.waitForLoadState('load', { timeout: 4000 }).catch(() => {});
+    const tools = await settleTools(p, settleMs);
+    const signals = await within(p.evaluate(pageSignals).catch(() => ({})), 3000, {});
+    return { url: p.url(), tools: tools ?? [], signals: { ...signals, httpStatus: r?.status() ?? null } };
+  } finally { await within(p.close().catch(() => {}), 3000); }
 }
 
 // Tools may register late (after hydration or on idle). Poll until the list stops changing.

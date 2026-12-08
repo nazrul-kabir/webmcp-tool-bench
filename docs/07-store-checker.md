@@ -77,5 +77,5 @@ Deploy note: GitHub-sourced deploys fail (`no_github_account_connected`), so pro
   blocked. The cap is now per page (test added).
 
 ## Still to do
-- Pick a better product link (skip gift cards; prefer links in the main content) and keep the whole check under ~20 s.
+- (done Dec 8: gift cards skipped, main-content links preferred, product page runs in a second tab in parallel)
 - Reconnect GitHub in Vercel so pushes deploy again.

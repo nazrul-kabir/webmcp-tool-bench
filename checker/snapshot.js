@@ -32,15 +32,20 @@ export function pageSignals() {
     declarativeForms: document.querySelectorAll('form[toolname]').length,
     productLink: findProductLink(),
   };
-  // A product page on the same site to check too: the first link that looks like one (Shopify's /products/<handle>, and
-  // the common /product/, /p/ and /item/ shapes). Defined inside so page.evaluate gets it with pageSignals.
+  // A product page on the same site to check too: links shaped like one (Shopify's /products/<handle>, and the common
+  // /product/, /p/ and /item/ shapes), skipping gift cards, preferring the main content over header, nav and footer
+  // (menus often lead with a gift card or a featured oddity). Defined inside so page.evaluate gets it with pageSignals.
   function findProductLink() {
     const here = location.pathname;
+    let best = null, bestScore = -Infinity;
     for (const a of document.querySelectorAll('a[href]')) {
       let u; try { u = new URL(a.getAttribute('href'), location.href); } catch { continue; }
       if (u.origin !== location.origin || u.pathname === here) continue;
-      if (/\/(products?|p|item)\/[^/]+\/?$/i.test(u.pathname) && !/\/collections?\/[^/]+\/?$/i.test(u.pathname)) return u.origin + u.pathname;
+      if (!/\/(products?|p|item)\/[^/]+\/?$/i.test(u.pathname)) continue;
+      if (/gift|e-?card|voucher/i.test(u.pathname + ' ' + a.textContent)) continue;
+      const score = (a.closest('main,[role="main"]') ? 2 : 0) - (a.closest('header,nav,footer,[role="navigation"]') ? 2 : 0) + (a.querySelector('img') ? 1 : 0);
+      if (score > bestScore) { best = u.origin + u.pathname; bestScore = score; }
     }
-    return null;
+    return best;
   }
 }

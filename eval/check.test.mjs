@@ -49,7 +49,8 @@ const FIXTURES = {
     <script>document.modelContext.registerTool({ name: 'get_cart', description: 'Read the cart.', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true }, execute: () => ({ content: [] }) });
       document.modelContext.registerTool({ name: 'show_size_chart', description: 'Show the size chart for this product.', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true }, execute: () => { throw new Error('never'); } });</script>`,
   '/shopify': `<!doctype html><title>Fake Shopify store</title><script>window.Shopify = { shop: 'fake.myshopify.com' };</script>
-    <a href="/collections/all">All</a> <a href="/products/tee?variant=1">Tee</a>
+    <header><nav><a href="/products/featured-thing">Featured</a> <a href="/collections/all">All</a></nav></header>
+    <main><a href="/products/gift-card">Gift card</a> <a href="/products/tee?variant=1"><img alt="">Tee</a></main>
     <script>setTimeout(() => {
       document.modelContext.registerTool({ name: 'get_cart', description: 'Read the cart.', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true }, execute: () => ({ content: [] }) });
       document.modelContext.registerTool({ name: 'update_cart', description: 'Set the cart to exactly these lines.', inputSchema: { type: 'object', properties: { id: { type: 'string' }, cart: { type: 'object' } }, required: ['cart'] }, annotations: { readOnlyHint: false }, execute: () => { throw new Error('the checker must never call tools'); } });

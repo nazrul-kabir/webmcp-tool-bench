@@ -5,7 +5,7 @@ const el = (tag, cls = '', text = '') => { const e = document.createElement(tag)
 const API = new URLSearchParams(location.search).get('api') && location.hostname === 'localhost'
   ? new URLSearchParams(location.search).get('api') : '/api/check';
 
-const STEPS = ['Opening your store…', 'Looking for AI tools…', 'Checking what else an AI can see…', 'Grading…'];
+const STEPS = ['Opening your store…', 'Looking for AI tools…', 'Checking a product page…', 'Checking what else an AI can see…', 'Grading…'];
 const firstSentence = s => {
   const m = String(s || '').match(/^[^]*?[.!?](\s|$)/), t = (m ? m[0] : String(s || '')).trim();
   return t.length <= 160 ? t : `${t.slice(0, 160).replace(/[\s(,:;]+\S*$/, '')}…`;
