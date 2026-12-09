@@ -61,6 +61,13 @@ const FIXTURES = {
   '/shopify-std': `<!doctype html><title>Standard Shopify store</title><script>window.Shopify = { shop: 'std.myshopify.com' };</script>
     <main><a href="/products/tee">Tee</a></main>
     <script>document.modelContext.registerTool({ name: 'get_cart', description: 'Read the cart.', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true }, execute: () => ({ content: [] }) });</script>`,
+  '/shopify-js': `<!doctype html><title>Standard Shopify store, scripted product data</title><script>window.Shopify = { shop: 'js.myshopify.com' };</script>
+    <main><a href="/products/scripted">Scripted</a></main>
+    <script>document.modelContext.registerTool({ name: 'get_cart', description: 'Read the cart.', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true }, execute: () => ({ content: [] }) });</script>`,
+  '/products/scripted': `<!doctype html><title>Scripted</title><script>const s = document.createElement('script'); s.type = 'application/ld+json';
+    s.textContent = JSON.stringify({ '@type': 'Product', name: 'Scripted' }); document.head.append(s);</script>`,
+  '/products/micro': `<!doctype html><title>Micro</title><div itemscope itemtype="https://schema.org/Product"><span itemprop="name">Micro</span></div>`,
+  '/shopify-micro': `<!doctype html><title>Microdata store</title><script>window.Shopify = { shop: 'm.myshopify.com' };</script><main><a href="/products/micro">Micro</a></main>`,
   '/busyhome': `<!doctype html><title>Busy home</title><a href="/products/tee">Tee</a><script>for (let i = 0; i < 450; i++) fetch('/x' + i).catch(() => {});</script>`,
   '/busy': `<!doctype html><title>Never yields</title><script>addEventListener('load', () => setTimeout(() => { for (;;) {} }, 50));</script>`,
   '/redirect-home': null,
@@ -133,6 +140,15 @@ test('scan + report: demo shop, homepage, developer page, fake Shopify, redirect
       assert.deepEqual({ checked: r.productPage.checked, productData: r.productPage.productData, toolsChecked: r.productPage.toolsChecked },
         { checked: true, productData: true, toolsChecked: false });
       assert.equal(r.toolCount, 1, 'show_size_chart is only seen when the product page is opened in the browser');
+    });
+    await t.test('product data added by scripts: the raw HTML lacks it, so the browser looks after all', async () => {
+      const r = buildReport(await scan(at(fx, '/shopify-js'), { browser, ...local }));
+      assert.deepEqual({ checked: r.productPage.checked, productData: r.productPage.productData, toolsChecked: r.productPage.toolsChecked },
+        { checked: true, productData: true, toolsChecked: true });
+    });
+    await t.test('schema.org microdata in the HTML counts as product data, no second tab', async () => {
+      const r = buildReport(await scan(at(fx, '/shopify-micro'), { browser, ...local }));
+      assert.deepEqual({ productData: r.productPage.productData, toolsChecked: r.productPage.toolsChecked }, { productData: true, toolsChecked: false });
     });
     await t.test('a homepage that uses up its request cap still leaves the product page its own', async () => {
       const r = buildReport(await scan(at(fx, '/busyhome'), { browser, ...local, settleMs: 1500 }));

@@ -99,10 +99,21 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
         .catch(e => { onPhase(`product-tab-failed: ${String(e.message).split('\n')[0].slice(0, 160)}`, Date.now() - t0); return null; });
     }
 
-    const [robots, ucp, html, tab] = await Promise.all([
+    // Some stores add their product data with scripts, so the raw HTML lacks it: then look with the browser after all.
+    const productTask = (async () => {
+      let [html, tab] = await Promise.all([htmlTask, browserTask]);
+      const late = budgetMs - (Date.now() - t0);
+      if (!tab && html && !html.signals?.productData && late > 15000) {
+        phase('product-tab-fallback');
+        tab = await checkProduct(context, html.url ?? productLink, { guard, navTimeoutMs: Math.min(navTimeoutMs, late - 10000), settleMs: Math.min(settleMs, 2000) })
+          .catch(e => { onPhase(`product-tab-failed: ${String(e.message).split('\n')[0].slice(0, 160)}`, Date.now() - t0); return null; });
+      }
+      return [html, tab];
+    })();
+    const [robots, ucp, [html, tab]] = await Promise.all([
       robotsTask,
       signals.shopify ? readUcp(finalUrl.origin, { ...guard, fetchImpl }) : null,
-      htmlTask, browserTask,
+      productTask,
     ]);
     let product = null;
     if (html || tab) {
@@ -140,7 +151,8 @@ async function fetchProductHtml(link, { guard, fetchImpl, ua }) {
   const r = await guardedFetch(link, { headers: { 'user-agent': ua, accept: 'text/html' } }, { ...guard, fetchImpl, timeoutMs: 8000, maxBytes: 1536 * 1024 });
   if (r.status !== 200) return { url: r.url, error: `HTTP ${r.status}`, signals: { httpStatus: r.status } };
   const types = jsonLdTypes(r.text);
-  return { url: r.url, signals: { httpStatus: r.status, jsonLdTypes: types, productData: types.some(t => PRODUCT_TYPES.test(t)) } };
+  const microdata = /itemtype\s*=\s*["']?https?:\/\/schema\.org\/(Product|Offer)\b/i.test(r.text);
+  return { url: r.url, signals: { httpStatus: r.status, jsonLdTypes: types, productData: microdata || types.some(t => PRODUCT_TYPES.test(t)) } };
 }
 export function jsonLdTypes(html) {
   const types = [];
