@@ -85,6 +85,13 @@ Deploy note: GitHub-sourced deploys fail (`no_github_account_connected`), so pro
 - **Faster product check (Dec 9):** the product page's HTML is fetched server-side (guarded on every hop, 1.5 MB cap)
   and its JSON-LD read, about a second, in parallel with the homepage. It is opened in a browser tab only when the
   homepage has tools its platform doesn't supply, because only then can the product page's tools differ.
+  Preview results: rothys.com 9.9 s (was 17.5), brooklinen.com 13.1 s (was 24.2), allbirds.com 7.5 s (was 28.5).
+  Brooklinen's raw HTML has no product data (its scripts add it), so it wrongly read "no product data". Fix: schema.org
+  microdata in the HTML also counts, and when the HTML still shows none the browser tab opens as a fallback (budget
+  permitting). Stores like Brooklinen pay the extra seconds; stores with product data in their HTML don't.
+  Production (3914d6e): allbirds.com 11.9 s, product data found from HTML. brooklinen.com warm 31.1 s via the
+  fallback tab, product data found (homepage alone took 16.5 s that run). One cold-start Brooklinen run found no
+  product link before the homepage settled, so no product page was checked (25.2 s).
 
 ## Still to do
 - (done Dec 8: gift cards skipped, main-content links preferred, product page runs in a second tab in parallel)
