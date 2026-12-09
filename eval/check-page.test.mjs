@@ -14,7 +14,7 @@ const appTool = { name: 'add_gift_wrap', description: 'Add gift wrap. <img src=x
 const REPORTS = {
   'shopify.example': buildReport({ ...shop, url: 'https://shopify.example/' }),
   'withapp.example': buildReport({ ...shop, url: 'https://withapp.example/', tools: [...shop.tools, appTool],
-    product: { url: 'https://withapp.example/products/tee', tools: [...shop.tools, { name: 'show_size_chart', description: 'Show the size chart.', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true } }], signals: { productData: true } } }),
+    product: { url: 'https://withapp.example/products/tee', via: 'browser', tools: [...shop.tools, { name: 'show_size_chart', description: 'Show the size chart.', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true } }], signals: { productData: true } } }),
   'partly.example': buildReport({ ...shop, url: 'https://partly.example/', tools: [] }),
   'plain.example': buildReport({ url: 'https://plain.example/', tools: [], webmcp: true, signals: { shopify: false, productData: false }, robots: { blocked: ['GPTBot', 'ClaudeBot'], everyoneBlocked: false }, ucp: null, timings: { total: 4200 } }),
   'walled.example': buildReport({ ...shop, url: 'https://walled.example/', tools: [], signals: { ...shop.signals, httpStatus: 429, title: 'Security Checkpoint' } }),

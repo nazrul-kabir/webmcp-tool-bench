@@ -82,8 +82,10 @@ Deploy note: GitHub-sourced deploys fail (`no_github_account_connected`), so pro
   brooklinen.com 24.2 s (was 29–30). Brooklinen now samples a sheet set, not a gift card. On production, allbirds.com
   took 28.5 s (homepage-only was 11.5 s): the second full browser tab is the cost.
 
+- **Faster product check (Dec 9):** the product page's HTML is fetched server-side (guarded on every hop, 1.5 MB cap)
+  and its JSON-LD read, about a second, in parallel with the homepage. It is opened in a browser tab only when the
+  homepage has tools its platform doesn't supply, because only then can the product page's tools differ.
+
 ## Still to do
-- Faster product check: read the product page's HTML server-side for its JSON-LD (about 1 s, no second tab) and
-  open it in the browser only when its tools might differ from the homepage's.
 - (done Dec 8: gift cards skipped, main-content links preferred, product page runs in a second tab in parallel)
 - Reconnect GitHub in Vercel so pushes deploy again.

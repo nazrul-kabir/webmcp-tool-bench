@@ -4,6 +4,7 @@
 import { normalizeInput, guardUrl, hostGate, guardedFetch, GuardError } from './guard.mjs';
 import { snapshotTools, pageSignals } from './snapshot.js';
 import { startEgressProxy } from './egress-proxy.mjs';
+import { platformOf, isPlatformTool } from './platforms.js';
 
 export const WEBMCP_FLAGS = ['--enable-features=WebMCP,WebMCPTesting'];
 export const CHECKER_UA_SUFFIX = 'WebMCPToolBench-Checker/1.0 (+https://webmcp-tool-bench.vercel.app/check)';
@@ -56,28 +57,27 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
     const finalUrl = new URL(page.url());
     await guardUrl(finalUrl, guard); // redirects must stay on the public internet too
 
-    // Work that only needs the address or the first HTML starts now, in parallel with the homepage settling:
-    // robots.txt, and one product page in a second tab (where product data belongs, and where some stores add tools).
+    // Work that only needs the address or the first HTML starts now, in parallel with the homepage settling: robots.txt,
+    // and one product page's HTML (server-side, about a second), which is enough to see its product data.
     const robotsTask = readRobots(finalUrl.origin, { ...guard, fetchImpl });
-    let productTask = null;
-    const startProduct = link => {
-      const left = budgetMs - (Date.now() - t0);
-      if (!followProduct || !link || left < 20000) return null;
-      phase('product-start');
-      const task = checkProduct(context, link, { guard, navTimeoutMs: Math.min(navTimeoutMs, left - 12000), settleMs: Math.min(settleMs, 3000) })
-        .catch(e => { onPhase(`product-failed: ${String(e.message).split('\n')[0].slice(0, 160)}`, Date.now() - t0); return { url: link, error: 'couldn’t open', tools: [], signals: {} }; })
-        .then(p => { timings.product = Date.now() - t0; phase('product'); return p; });
-      return task;
+    const ua = `${baseUA} ${CHECKER_UA_SUFFIX}`;
+    let productLink = null, htmlTask = null;
+    const startHtml = link => {
+      if (!followProduct || !link || htmlTask) return;
+      productLink = link;
+      phase('product-html-start');
+      htmlTask = fetchProductHtml(link, { guard, fetchImpl, ua })
+        .catch(e => { onPhase(`product-html-failed: ${String(e.message).split('\n')[0].slice(0, 160)}`, Date.now() - t0); return { url: link, error: 'couldn’t open', signals: {} }; });
     };
     const early = await within(page.evaluate(pageSignals).catch(() => ({})), 3000, {});
-    if (!early.productData) productTask = startProduct(early.productLink);
+    if (!early.productData) startHtml(early.productLink);
 
     await page.waitForLoadState('load', { timeout: 5000 }).catch(() => {});
     timings.load = Date.now() - t0;
     phase('loaded');
-    if (!productTask && !early.productData) { // links often render with scripts: look again once the page has loaded
+    if (!htmlTask && !early.productData) { // links often render with scripts: look again once the page has loaded
       const loaded = await within(page.evaluate(pageSignals).catch(() => ({})), 3000, {});
-      if (!loaded.productData) productTask = startProduct(loaded.productLink);
+      if (!loaded.productData) startHtml(loaded.productLink);
     }
     const tools = await settleTools(page, settleMs);
     timings.tools = Date.now() - t0;
@@ -85,14 +85,37 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
     const signals = await within(page.evaluate(pageSignals).catch(() => ({})), 3000, {});
     signals.httpStatus = response?.status() ?? null;
     phase('signals');
-    // Pages that render their links late (single-page apps): the link only shows up now.
-    if (!productTask && !signals.productData) productTask = startProduct(signals.productLink);
+    if (!htmlTask && !signals.productData) startHtml(signals.productLink); // single-page apps: the link only shows up now
 
-    const [robots, ucp, product] = await Promise.all([
+    // Open the product page in the browser too only when its tools might differ from the homepage's: the homepage has
+    // tools its platform doesn't supply (apps, custom code). Standard Shopify stores offer the same 12 tools everywhere.
+    const platform = platformOf({ signals });
+    const ownTools = (tools ?? []).some(t => !(platform && isPlatformTool(platform, t.name)));
+    let browserTask = null;
+    const left = budgetMs - (Date.now() - t0);
+    if (productLink && ownTools && left > 20000) {
+      phase('product-tab-start');
+      browserTask = checkProduct(context, productLink, { guard, navTimeoutMs: Math.min(navTimeoutMs, left - 12000), settleMs: Math.min(settleMs, 3000) })
+        .catch(e => { onPhase(`product-tab-failed: ${String(e.message).split('\n')[0].slice(0, 160)}`, Date.now() - t0); return null; });
+    }
+
+    const [robots, ucp, html, tab] = await Promise.all([
       robotsTask,
       signals.shopify ? readUcp(finalUrl.origin, { ...guard, fetchImpl }) : null,
-      productTask,
+      htmlTask, browserTask,
     ]);
+    let product = null;
+    if (html || tab) {
+      product = {
+        url: tab?.url ?? html?.url ?? productLink,
+        via: tab ? 'browser' : 'html',
+        error: tab ? undefined : html?.error,
+        tools: tab?.tools ?? [],
+        signals: { ...(html?.signals ?? {}), ...(tab?.signals ?? {}), productData: !!(html?.signals?.productData || tab?.signals?.productData) },
+      };
+      timings.product = Date.now() - t0;
+      phase('product');
+    }
     timings.total = Date.now() - t0;
     phase('fetched');
     return { input: String(input), url: finalUrl.href, tools: tools ?? [], webmcp: tools !== null, signals, product, robots, ucp,
@@ -108,6 +131,27 @@ export async function scan(input, { browser, guard = {}, fetchImpl = fetch, navT
     await within(egress.close(), 2000);
     phase('closed');
   }
+}
+
+// A product page's HTML, fetched server-side (every redirect hop guarded): its JSON-LD says whether it describes the
+// product for machines. Shopify product pages are large, so allow 1.5 MB; JSON-LD past that is simply not seen.
+const PRODUCT_TYPES = /^(Product|ProductGroup|Offer|AggregateOffer)$/;
+async function fetchProductHtml(link, { guard, fetchImpl, ua }) {
+  const r = await guardedFetch(link, { headers: { 'user-agent': ua, accept: 'text/html' } }, { ...guard, fetchImpl, timeoutMs: 8000, maxBytes: 1536 * 1024 });
+  if (r.status !== 200) return { url: r.url, error: `HTTP ${r.status}`, signals: { httpStatus: r.status } };
+  const types = jsonLdTypes(r.text);
+  return { url: r.url, signals: { httpStatus: r.status, jsonLdTypes: types, productData: types.some(t => PRODUCT_TYPES.test(t)) } };
+}
+export function jsonLdTypes(html) {
+  const types = [];
+  for (const m of html.matchAll(/<script[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const walk = v => { if (!v || typeof v !== 'object') return; if (Array.isArray(v)) return v.forEach(walk);
+        const t = v['@type']; if (t) types.push(...[].concat(t).map(String)); walk(v['@graph']); };
+      walk(JSON.parse(m[1]));
+    } catch { /* broken JSON-LD */ }
+  }
+  return [...new Set(types)].slice(0, 20);
 }
 
 // One product page in its own tab. Guarded like the homepage: the link and wherever it redirects must be public.

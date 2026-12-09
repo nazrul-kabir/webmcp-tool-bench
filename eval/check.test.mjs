@@ -58,6 +58,9 @@ const FIXTURES = {
     }, 600);</script>`,
   '/robots.txt': 'User-agent: GPTBot\nDisallow: /\n',
   '/stream': `<!doctype html><title>Keeps a stream open</title><script>const ws = new WebSocket('ws://' + location.host + '/ws'); ws.onmessage = () => {};</script>`,
+  '/shopify-std': `<!doctype html><title>Standard Shopify store</title><script>window.Shopify = { shop: 'std.myshopify.com' };</script>
+    <main><a href="/products/tee">Tee</a></main>
+    <script>document.modelContext.registerTool({ name: 'get_cart', description: 'Read the cart.', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true }, execute: () => ({ content: [] }) });</script>`,
   '/busyhome': `<!doctype html><title>Busy home</title><a href="/products/tee">Tee</a><script>for (let i = 0; i < 450; i++) fetch('/x' + i).catch(() => {});</script>`,
   '/busy': `<!doctype html><title>Never yields</title><script>addEventListener('load', () => setTimeout(() => { for (;;) {} }, 50));</script>`,
   '/redirect-home': null,
@@ -124,9 +127,16 @@ test('scan + report: demo shop, homepage, developer page, fake Shopify, redirect
       assert.ok(s.ucp, 'Shopify endpoint attempted');
       assert.ok(s.requests.viaProxy > 0, 'browser traffic (even loopback) goes through the vetting proxy');
     });
+    await t.test('standard Shopify tools only: the product page is read as HTML, no second tab', async () => {
+      const r = buildReport(await scan(at(fx, '/shopify-std'), { browser, ...local }));
+      assert.equal(r.platformOnly, true);
+      assert.deepEqual({ checked: r.productPage.checked, productData: r.productPage.productData, toolsChecked: r.productPage.toolsChecked },
+        { checked: true, productData: true, toolsChecked: false });
+      assert.equal(r.toolCount, 1, 'show_size_chart is only seen when the product page is opened in the browser');
+    });
     await t.test('a homepage that uses up its request cap still leaves the product page its own', async () => {
       const r = buildReport(await scan(at(fx, '/busyhome'), { browser, ...local, settleMs: 1500 }));
-      assert.equal(r.productPage?.checked, true, 'product page opened');
+      assert.equal(r.productPage?.checked, true, 'product page read');
       assert.equal(r.productPage.productData, true);
     });
     await t.test('a page that never yields its main thread can\'t hang the scan past its budget', async () => {

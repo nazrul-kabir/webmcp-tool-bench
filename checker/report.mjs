@@ -12,7 +12,7 @@ export function buildReport(scan) {
   const merged = [...scan.tools, ...(product?.tools ?? []).filter(t => !onHome.has(t.name))];
   const where = n => (onHome.has(n) && onProduct.has(n) ? 'both' : onHome.has(n) ? 'home' : 'product');
   const tools = merged.map(t => ({ ...t, where: where(t.name), platform: platform && isPlatformTool(platform, t.name) ? platform : null }));
-  const productPage = product ? { url: product.url, checked: !product.error, productData: !!product.signals?.productData, toolCount: product.tools.length }
+  const productPage = product ? { url: product.url, checked: !product.error, productData: !!product.signals?.productData, toolCount: product.tools.length, toolsChecked: product.via === 'browser' }
     : scan.signals?.productData ? { url: scan.url, checked: true, productData: true, toolCount: scan.tools.length, isStart: true } : null;
   const base = {
     url: scan.url, platform, toolCount: tools.length, productPage,

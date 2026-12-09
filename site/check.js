@@ -43,7 +43,7 @@ function render(r) {
   const badge = el('div', `badge ${r.grade ? `grade-${r.grade}` : ''}`, r.grade ?? (r.state === 'blocked' ? '🚧' : r.state === 'agent-endpoint-only' ? '½' : '–'));
   const titles = el('div');
   titles.append(el('h2', '', r.headline), el('p', 'line', r.line));
-  const pages = r.productPage?.checked && !r.productPage.isStart ? 'homepage + a product page' : 'this page';
+  const pages = r.productPage?.toolsChecked && !r.productPage.isStart ? 'homepage + a product page' : 'this page';
   const meta = el('p', 'meta', `${host(r.url)} · ${r.toolCount} AI tool${r.toolCount === 1 ? '' : 's'} found on ${pages}${r.platform ? ` · ${r.platform}` : ''} · checked in ${Math.round((r.timings?.total ?? 0) / 100) / 10}s`);
   titles.append(meta);
   head.append(badge, titles);
