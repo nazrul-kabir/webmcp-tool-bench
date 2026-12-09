@@ -79,8 +79,11 @@ Deploy note: GitHub-sourced deploys fail (`no_github_account_connected`), so pro
 - **Speed (Dec 8):** the product tab starts as soon as a product link exists: in the first HTML (Rothy's) or, for
   stores that render links with scripts (Brooklinen), only after the homepage settles. Two Shopify tabs are CPU-bound
   on a 2 GB function (about one vCPU), so the function now has 3009 MB. Results: rothys.com 17.5 s (was 19.4),
-  brooklinen.com 24.2 s (was 29–30). Brooklinen now samples a sheet set, not a gift card.
+  brooklinen.com 24.2 s (was 29–30). Brooklinen now samples a sheet set, not a gift card. On production, allbirds.com
+  took 28.5 s (homepage-only was 11.5 s): the second full browser tab is the cost.
 
 ## Still to do
+- Faster product check: read the product page's HTML server-side for its JSON-LD (about 1 s, no second tab) and
+  open it in the browser only when its tools might differ from the homepage's.
 - (done Dec 8: gift cards skipped, main-content links preferred, product page runs in a second tab in parallel)
 - Reconnect GitHub in Vercel so pushes deploy again.
